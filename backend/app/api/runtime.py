@@ -20,6 +20,8 @@ class Runtime:
         self._capacity = capacity
         self._traces = OrderedDict()
         self._diffs = OrderedDict()
+        self._vaults = OrderedDict()
+        self._extensions = {}
         self._lock = RLock()
 
     def _publish(self, cache, key, entry):
@@ -31,6 +33,21 @@ class Runtime:
 
     def publish_trace(self, summary: dict, vault: TensorVault):
         self._publish(self._traces, summary["trace_id"], (summary, vault))
+
+    def publish_vault(self, vault_id: str, vault: TensorVault):
+        self._publish(self._vaults, vault_id, vault)
+
+    def get_vault(self, vault_id: str) -> TensorVault:
+        with self._lock:
+            vault = self._vaults[vault_id]
+            self._vaults.move_to_end(vault_id)
+            return vault
+
+    def extension(self, key: str, factory):
+        with self._lock:
+            if key not in self._extensions:
+                self._extensions[key] = factory()
+            return self._extensions[key]
 
     @property
     def trace_count(self):
@@ -48,6 +65,8 @@ class Runtime:
         with self._lock:
             if owner in self._traces:
                 return self.trace(owner)[1]
+            if owner in self._vaults:
+                return self.get_vault(owner)
             if tensor_id in self._diffs:
                 self._diffs.move_to_end(tensor_id)
                 return self._diffs[tensor_id]

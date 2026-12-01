@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import importlib
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -8,6 +9,8 @@ from fastapi.responses import JSONResponse
 from .api import health, models_api, tensor_api, trace_api
 from .api.runtime import Runtime
 from .config import MAX_CACHED_TRACES, VERSION
+
+OPTIONAL_ROUTERS = ("params_api", "surgery_api", "training_api", "interp_api")
 
 
 def create_app(cache_capacity: int = MAX_CACHED_TRACES) -> FastAPI:
@@ -23,10 +26,20 @@ def create_app(cache_capacity: int = MAX_CACHED_TRACES) -> FastAPI:
     app.state.runtime = Runtime(cache_capacity)
     app.add_middleware(
         CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
-        allow_methods=["GET", "POST"], allow_headers=["*"], expose_headers=list(tensor_api.SLICE_HEADERS),
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"], allow_headers=["*"],
+        expose_headers=list(tensor_api.SLICE_HEADERS),
     )
     for module in (health, models_api, trace_api, tensor_api):
         app.include_router(module.router, prefix="/api")
+    for name in OPTIONAL_ROUTERS:
+        try:
+            mod = importlib.import_module(f".api.{name}", package=__package__)
+        except ModuleNotFoundError as exc:
+            if exc.name in {f"{__package__}.api.{name}", f"app.api.{name}"}:
+                continue
+            raise
+        if hasattr(mod, "router"):
+            app.include_router(mod.router, prefix="/api")
 
     @app.exception_handler(KeyError)
     async def missing(request: Request, exc: KeyError):

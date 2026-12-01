@@ -139,6 +139,14 @@ class TensorVault:
             self._register(tensor_id, name, axes, "parameter", tensor.shape, storage)
         return tensor_id
 
+    def invalidate_parameters(self, prefix: str = "") -> None:
+        """训练或原地权重更新后清空 CPU 副本与统计缓存，保证后续读取最新权重。"""
+        with self._lock:
+            for tid, entry in self._entries.items():
+                if tid.startswith(prefix) and entry.storage.tensor is not None:
+                    entry.storage.array = None
+                    entry.storage.stats = None
+
     def array(self, tensor_id):
         with self._lock:
             if tensor_id not in self._entries and self.parent is not None:
