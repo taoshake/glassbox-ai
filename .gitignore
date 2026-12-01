@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local runtime caches & model weights
+checkpoints/
+.cache/
+*.pth
+*.pt
+*.safetensors
+*.bin
+*.gguf
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
