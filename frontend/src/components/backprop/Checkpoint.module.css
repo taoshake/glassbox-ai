@@ -1,0 +1,84 @@
+.checkpoint {
+  min-width: 0;
+}
+
+.heading, .timeline, .selector {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heading {
+  justify-content: space-between;
+}
+
+.heading h3, .matrices h4 {
+  margin: 0;
+}
+
+.heading span, .note, .waiting {
+  color: #a4b7c6;
+}
+
+.heading span, .selector {
+  font-size: 12px;
+}
+
+.note, .waiting {
+  margin: 10px 0;
+}
+
+.timeline {
+  margin: 12px 0;
+  padding: 9px 0;
+  border-block: 1px solid var(--line);
+}
+
+.timeline strong {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline input {
+  flex: 1 1 140px;
+  min-width: 80px;
+  accent-color: var(--accent);
+  padding: 0;
+}
+
+.matrices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+
+.matrices > section {
+  min-width: 0;
+}
+
+.matrix {
+  position: relative;
+}
+
+.matrix > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.matrix > div + .waiting {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+.matrices h4 {
+  font-size: 14px;
+}
+
+.matrices h4 small {
+  margin-left: 6px;
+}
+
+.selector {
+  min-height: 32px;
+  margin: 6px 0;
+}

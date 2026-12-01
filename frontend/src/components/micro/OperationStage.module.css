@@ -1,0 +1,58 @@
+.stage {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.pane, .core, .delta { min-width: 0; }
+.pane > :global(.panel), .comparison :global(.panel) {
+  margin-top: 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 10px 0 0;
+  border-radius: 0;
+}
+.axes { margin: 8px 0; color: #a2b8c6; overflow-wrap: anywhere; }
+.hint { margin: 8px 0; color: var(--accent); font-size: 13px; }
+.core > p { margin: 10px 0; }
+.core summary { margin-top: 14px; }
+.attributes, .metrics {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.attributes > div, .metrics > div {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 8px;
+}
+.attributes dt, .metrics dt { font-size: 12px; }
+.metrics dd, .attributes dd { font-size: 12px; }
+.comparison { min-width: 0; }
+.tableScroll { overflow-x: auto; }
+.tableScroll table { border-collapse: collapse; font-size: 12px; }
+.tableScroll td, .tableScroll th {
+  border-bottom: 1px solid var(--line);
+  padding: 3px 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+.tableScroll td { font-family: Consolas, monospace; }
+@container (min-width: 980px) {
+  .panes { grid-template-columns: minmax(0, 1fr) minmax(230px, 0.85fr) minmax(0, 1fr); }
+  .delta { grid-column: 1 / -1; }
+  .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+@container (max-width: 640px) {
+  .panes { grid-template-columns: minmax(0, 1fr); }
+}

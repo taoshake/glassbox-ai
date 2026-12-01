@@ -1,0 +1,243 @@
+.stack {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  align-content: start;
+}
+
+.fields {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.sentence, .actions, .resultTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.sentence > label:first-child {
+  flex: 1 1 260px;
+}
+
+.sentence > label:first-child, .options label {
+  display: grid;
+  gap: 4px;
+  color: #bcccd8;
+  font-size: 12px;
+}
+
+.sentence label:last-child {
+  align-self: end;
+  padding: 5px 0;
+}
+
+.sentence input[type=text], .options input {
+  width: 100%;
+  padding: 6px 8px;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.actions {
+  font-size: 12px;
+  color: #b5c5d2;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.actions button {
+  margin-left: auto;
+  padding: 7px 12px;
+}
+
+.writeSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #835747;
+  border-radius: 5px;
+  padding: 5px 8px;
+  color: #ffc8b4;
+  background: #32251f;
+}
+
+.writeSwitch input {
+  accent-color: #ec997d;
+}
+
+.writeButton {
+  background: #773e2e;
+  color: #fff3e9;
+}
+
+.resultTitle {
+  font-size: 13px;
+  color: #b0c3ce;
+}
+
+.resultTitle strong {
+  color: #e2e9ef;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(142px, 100%), 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.metrics div {
+  padding: 8px 12px;
+  background: #0e1822;
+  border-left: 2px solid #417d71;
+}
+
+.metrics dt {
+  font-size: 12px;
+}
+
+.metrics dd {
+  color: var(--accent);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.tokenScroll, .paramList, .tapeRows {
+  overflow: auto;
+}
+
+.tokenScroll {
+  max-height: 310px;
+}
+
+.tokenTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.tokenTable th, .tokenTable td {
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tokenTable th {
+  position: sticky;
+  top: 0;
+  color: #b6c9d5;
+  font-weight: 500;
+  background: #172532;
+}
+
+.tokenTable td:nth-child(4), .lossCell {
+  font-family: Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.lossCell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.barTrack {
+  flex: 1;
+  display: block;
+  min-width: 45px;
+  height: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #263947;
+}
+
+.barTrack > span {
+  display: block;
+  height: 100%;
+  background: #7fd0bd;
+}
+
+.tape {
+  display: grid;
+  grid-template-columns: minmax(150px, 195px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.tapeRows, .paramList {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.tapeRows {
+  max-height: 70vh;
+}
+
+.tapeRows button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 6px 9px;
+}
+
+.gradients {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gradients > * {
+  min-width: 0;
+}
+
+.lossFormula {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  color: #aebfcb;
+  font-size: 13px;
+}
+
+.paramList {
+  max-height: 320px;
+}
+
+.paramList button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  text-align: left;
+  gap: 3px 14px;
+}
+
+.paramList code {
+  flex: 1 1 240px;
+}
+
+.muted {
+  color: #aebfcb;
+  font-size: 13px;
+}
+
+@media (max-width: 780px) {
+  .tape { grid-template-columns: 1fr; }
+  .tapeRows { max-height: 180px; }
+}

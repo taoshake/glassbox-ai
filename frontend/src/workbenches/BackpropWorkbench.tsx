@@ -1,3 +1,51 @@
+/// <reference types="vite/client" />
+import { useState, type KeyboardEvent } from 'react';
+import { Activity, Microscope } from 'lucide-react';
+import { BackwardMicroscopePanel } from '../components/backprop/BackwardMicroscopePanel';
+import { LiveTrainingPanel } from '../components/backprop/LiveTrainingPanel';
+import styles from '../components/backprop/Backprop.module.css';
+import { useAppStore } from '../store/useAppStore';
+
+const modes = [
+  { id: 'backward', name: '单步反传与 AdamW', icon: Microscope },
+  { id: 'training', name: '实时训练与检查点', icon: Activity },
+] as const;
+type Mode = typeof modes[number]['id'];
+
 export default function BackpropWorkbench() {
-  return <section className="placeholder panel"><small>工作台 05 / Wave 3A</small><h1>反向传播与 GPU 训练实验室</h1><p>即将接入反向梯度磁带、AdamW 六元组显微镜与训练快照时间机器。</p></section>;
+  const [mode, setMode] = useState<Mode>('backward');
+  const [visitedTraining, setVisitedTraining] = useState(false);
+  const modelId = useAppStore(state => state.activeModelId);
+  function activate(id: Mode) {
+    if (id === 'training') setVisitedTraining(true);
+    setMode(id);
+  }
+  function navigate(event: KeyboardEvent<HTMLButtonElement>) {
+    let next: Mode;
+    switch (event.key) {
+      case 'Home': next = 'backward'; break;
+      case 'End': next = 'training'; break;
+      case 'ArrowLeft':
+      case 'ArrowRight': next = mode === 'backward' ? 'training' : 'backward'; break;
+      default: return;
+    }
+    event.preventDefault();
+    activate(next);
+    document.getElementById(`backprop-tab-${next}`)?.focus();
+  }
+  return <main className={`workspace ${styles.workspace}`}>
+    <h1>反向传播与训练实验室</h1>
+    <div className={styles.tabs} role="tablist" aria-label="反向传播与训练模式">
+      {modes.map(({ id, name, icon: Icon }) =>
+        <button key={id} role="tab" id={`backprop-tab-${id}`} aria-selected={id === mode}
+          aria-controls={`backprop-panel-${id}`} tabIndex={id === mode ? 0 : -1}
+          onKeyDown={navigate} onClick={() => activate(id)}><Icon size={16} aria-hidden="true" />{name}</button>)}
+    </div>
+    <div role="tabpanel" id="backprop-panel-backward" aria-labelledby="backprop-tab-backward" hidden={mode !== 'backward'}>
+      <BackwardMicroscopePanel key={modelId} />
+    </div>
+    <div role="tabpanel" id="backprop-panel-training" aria-labelledby="backprop-tab-training" hidden={mode !== 'training'}>
+      {visitedTraining && <LiveTrainingPanel />}
+    </div>
+  </main>;
 }

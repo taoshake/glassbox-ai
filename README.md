@@ -1,14 +1,39 @@
-# GlassBox AI — 大模型底层原理全数值·逐运算·参数级显微镜
+# GlassBox AI — 大模型底层原理「全数值·逐运算·参数级」可视化显微镜
 
-一个偏大型、工程化的大模型底层原理交互式解剖与可视化实验室，基于 **PyTorch CUDA + FastAPI 二进制流 + React / TypeScript / WebGL2 / Three.js / React Flow** 构建。
+一个偏大型、工程化的大模型底层原理交互式可视化与解剖工作室，基于 **PyTorch CUDA 12.8 (RTX 5070 Ti) + FastAPI 二进制流 + React 19 / TypeScript / WebGL2 `R32F` / Three.js R3F / React Flow / ECharts / KaTeX** 构建。
 
-## 核心能力
-- **每一层每一个向量的精确数值 100% 可见**：WebGL2 百万格 `R32F` 浮点热力图 + 虚拟化全数值电子表格 + 跨层维度追踪。
-- **模型全部参数（`state_dict`）全面可视化**：参数树、权重热力图、SVD 奇异值谱、词嵌入近邻检索、权重↔运算双向跳转、手术台实时改值与双轨 Diff。
-- **每一次原子运算的变化单独可见**：把前向传播拆解为每层 30+ 个原子微算子，输入 / 真值公式 + 源码 / 输出 / Delta 四联对照，点击任意单元格打开标量级点积瀑布、RMSNorm、RoPE 极坐标时钟、Softmax 与 SwiGLU 显微镜。
-- **反向传播、AdamW 与机械可解释性**：反向单步倒放、AdamW 六元组更新拆解、RTX 5070 Ti GPU 实时训练时间机器、Logit Lens、直接 Logit 归因（DLA）、因果激活修补与多精度误差对比。
+## 快速启动（Windows 一键启动）
 
-## 架构文档
+直接双击根目录的 **`start.bat`**，脚本会自动：
+1. 启动 FastAPI 后端计算与追踪引擎（`http://127.0.0.1:8000`）；
+2. 启动 Vite 前端可视化工作台（`http://127.0.0.1:5173`）；
+3. 待 `/api/health` 与代理就绪后自动在默认浏览器中打开。
+
+## 七大核心工作台
+
+| 编号 | 工作台 | 核心能力 |
+| :---: | :--- | :--- |
+| **01** | **宏观计算图 & 3D 张量城** | React Flow + ELK 三级可折叠计算图（宏观 / 子模块 / 原子微算子）+ Three.js `InstancedMesh` 3D 张量空间、残差流高速路与 **3D 矩阵乘法光束扫掠** |
+| **02** | **逐运算单步执行机** | 完整原子微操作时间轴（每层 30+ 步），四联对照舞台（输入 / KaTeX 公式+源码行+权重 / 输出 / Delta 差值透镜），点击任意输出格展开 **7 类标量级微算子显微镜**（MatMul 瀑布、RMSNorm 5 步、RoPE 极坐标时钟、Softmax、Elementwise、Lookup、MoE）与跨层维度演化轨迹 |
+| **03** | **全维度张量显微镜** | 自研 **WebGL2 `R32F` 百万格热力图**（60FPS 缩放平移、多色带、`-∞/NaN` 专色、深度放大直接叠加精确浮点数）+ 双向虚拟滚动全数值电子表格 + 64 桶统计直方图与任意两张量 `B − A` Diff |
+| **04** | **模型参数解剖室 & 手术台** | 完整 `state_dict` 参数树、权重矩阵 WebGL2 全景、**SVD 奇异值谱与有效秩**、词嵌入余弦近邻检索、参数↔算子双向跳转，以及**非破坏性手术台**（改任意单格权重/激活或消融任意注意力头/层/专家，GPU 实时双轨 Diff） |
+| **05** | **反传与 GPU 训练实验室** | 反向传播原子梯度磁带（$\partial L/\partial y, \partial L/\partial x, \partial L/\partial W$）、**AdamW 六元组单格显微镜**（$W_{\text{old}}, g, m, v, \Delta W, W_{\text{new}}$）、RTX 5070 Ti 实时 GPU 训练 WebSocket 推流与**检查点时间机器**回放权重与注意力演化 |
+| **06** | **机械可解释性与精度透镜** | **Logit Lens** 逐层词表解码矩阵、**直接 Logit 归因（DLA）** 精确可加瀑布、Clean vs Corrupted **因果激活修补**热力图、以及 **FP32 vs FP16 / BF16 / INT8** 逐层精度误差对比 |
+| **07** | **模型与权重中心** | 6 档内置 MiniMind 预设（`minimind-micro` 到 `minimind-3-moe 198M`）、自定义结构编辑器与本地 `.pth/.safetensors` 权重加载 |
+
+## 开发与测试命令
+
+```powershell
+# 后端全量测试（CPU + CUDA，82 项）
+.venv\Scripts\python.exe -m pytest backend/tests -v
+
+# 前端类型检查、单元测试（93 项）与生产构建
+npm --prefix frontend run typecheck
+npm --prefix frontend run test
+npm --prefix frontend run build
+```
+
+## 文档索引
 - [系统总体架构](docs/ARCHITECTURE.md)
-- [前后端接口与二进制协议契约](docs/API_CONTRACT.md)
-- [Phase 1 规格书](docs/PHASE_01_SPEC.md)
+- [前后端 REST / 二进制协议契约](docs/API_CONTRACT.md)
+- [工程规范](AGENTS.md)

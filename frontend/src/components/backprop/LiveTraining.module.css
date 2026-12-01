@@ -1,0 +1,24 @@
+.layout { display: grid; gap: 14px; min-width: 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(152px, 100%), 1fr)); gap: 10px 14px; border: 0; margin: 10px 0 12px; padding: 0; min-width: 0; }
+.fields label { display: grid; align-content: start; gap: 4px; color: #b4c7d5; font-size: 12px; }
+.fields input, .fields select, .fields textarea { width: 100%; min-width: 0; color: #e2eef3; font: inherit; font-size: 14px; }
+.fields textarea { resize: vertical; padding: 7px 9px; border: 1px solid var(--line); border-radius: 5px; background: #182635; }
+.wide { grid-column: 1 / -1; }
+.corpus { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; margin: 6px 0 12px; border-left: 2px solid #4b9d8d; background: #101b25; }
+.corpus small { flex: none; color: var(--accent); }
+.heading, .actions, .sessionLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.heading { justify-content: space-between; margin-bottom: 8px; }
+.heading h3 { margin: 0; }
+.heading strong, .sessionLine strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+.sessionLine, .muted { font-size: 13px; color: #a7bbca; overflow-wrap: anywhere; }
+.actions button { min-height: 32px; }
+.actions + div:not(:empty) { margin-top: 8px; }
+.curves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 10px; }
+.curve { min-width: 0; padding: 10px 6px 0; border: 1px solid var(--line); border-radius: 5px; background: #101a25; }
+.curveTitle { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; padding: 0 6px; font-size: 13px; }
+.curveTitle strong { font: 600 15px/1.5 Consolas, monospace; }
+.samples { display: grid; gap: 4px; max-height: 270px; overflow: auto; list-style: none; padding: 0; margin: 0 0 8px; }
+.samples li { display: grid; grid-template-columns: 5.2rem minmax(0,1fr); gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.samples li:first-child { background: #153029; }
+.samples li span { color: #a9bfcc; font-variant-numeric: tabular-nums; }
+.samples samp { overflow-wrap: anywhere; white-space: pre-wrap; }

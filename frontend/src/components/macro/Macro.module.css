@@ -1,0 +1,61 @@
+.workbench {
+  flex: 1;
+  min-width: 0;
+  padding: clamp(12px, 1.6vw, 26px);
+  container-type: inline-size;
+}
+
+.heading, .heading span, .views, .views button, .details h2,
+.metrics div, .actions button {
+  display: flex;
+  align-items: center;
+}
+
+.heading { flex-wrap: wrap; gap: 8px 18px; margin-bottom: 14px; }
+.heading h1 { font-size: clamp(19px, 2.2vw, 27px); margin: 0; }
+.heading span { gap: 7px; color: #acbfce; font-size: 12px; font-variant-numeric: tabular-nums; }
+.views { flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
+.views button { gap: 7px; padding: 6px 11px; font-size: 13px; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(214px, 21%, 310px);
+  align-items: start;
+  gap: 12px;
+}
+.single, .split { display: grid; min-width: 0; gap: 10px; }
+.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.single > *, .split > * { min-width: 0; }
+.details, .empty {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.details { min-width: 0; padding: 14px; overflow-wrap: anywhere; }
+.details h2 { gap: 8px; font-size: 15px; margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.details h2 svg, .opHeader small { color: var(--accent); }
+.details p { color: #bbcad7; line-height: 1.65; margin: 10px 0; font-size: 13px; }
+.groupInfo { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.groupInfo strong { font-size: 13px; }
+.groupInfo span, .details label { font-size: 12px; color: #a9bece; }
+.details label { display: grid; gap: 4px; }
+.details select { min-width: 0; width: 100%; text-overflow: ellipsis; color: #dce6f0; }
+.opHeader { margin-top: 13px; }
+.opHeader h3 { font-size: 16px; line-height: 1.45; margin: 4px 0; }
+.opHeader code, .tensorName { color: #a6becc; font-size: 11px; }
+.formula { background: #0d1722; padding: 9px; border-radius: 5px; font-size: 13px; }
+.metrics { margin: 10px 0 14px; }
+.metrics div { justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.metrics dd { text-align: right; }
+.actions { display: grid; gap: 7px; }
+.actions button { justify-content: space-between; text-align: left; font-size: 12px; gap: 6px; padding: 6px 8px; }
+.actions button svg { flex: none; color: var(--accent); }
+.empty { min-height: 240px; padding: 24px; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; color: #9bafbf; }
+
+@container (max-width: 890px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 660px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .views button { font-size: 12px; padding: 5px 7px; }
+}

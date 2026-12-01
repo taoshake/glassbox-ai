@@ -1,0 +1,56 @@
+.studio {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.heading, .runner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.heading h3, .runner p { margin: 0; }
+.hint, .caption { color: #a6b8c8; font-size: 12px; }
+.hint { margin: 9px 0 0; }
+.edit {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  min-width: 0;
+  padding: 9px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.edit legend, .edit label, .checkpointPicker { font-size: 12px; color: #abc0cc; }
+.edit label { display: grid; gap: 3px; max-width: 100%; }
+.edit label.wide { flex: 1 1 175px; min-width: 0; }
+.edit input, .edit select { width: 100%; min-width: 0; color: #e4edf2; }
+.edit input[type=number] { width: 88px; }
+.scroll { overflow-x: auto; }
+.matrix, .diffTable { border-collapse: collapse; font-size: 12px; width: 100%; }
+.caption { text-align: left; margin: 0 0 6px; }
+.matrix th, .matrix td, .diffTable th, .diffTable td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.matrix th, .diffTable th { font-weight: 500; }
+.matrix th:first-child { position: sticky; left: 0; background: var(--panel); }
+.matrix td { padding: 0; }
+.check { display: grid; place-items: center; padding: 7px 4px; cursor: pointer; }
+.check:has(:checked) { background: #20443b; }
+.check input { margin: 0; accent-color: var(--accent); }
+.runner { background: #152924; border-color: #365b50; }
+.runner p { color: #aec5bf; overflow-wrap: anywhere; }
+.runner > div[role=alert] { width: 100%; }
+.rankings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 12px; }
+.diffTable td { text-align: right; font-family: Consolas, monospace; }
+.diffTable th:first-child { text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gain { color: #79e3c8; }
+.loss { color: #efac8c; }
+.checkpointPicker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
