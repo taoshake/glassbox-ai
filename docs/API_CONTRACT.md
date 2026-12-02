@@ -152,7 +152,7 @@
   - `minimind-3-moe` (`hidden_size=768, num_hidden_layers=8, num_attention_heads=8, num_key_value_heads=4, use_moe=true, num_experts=4, num_experts_per_tok=1`)
 
 - **`GET /api/models`** — 列出当前已加载到内存/显存的模型实例。
-  模型摘要另附 `weight_origin`（`random` 随机初始化或 `checkpoint` 载入权重）及 `training_steps`（本实例在程序内实际写回的优化器步数）。副本预览不计步；检查点载入前的训练历史未知。前向追踪在计算时冻结这两个字段，读取历史追踪时返回当时的状态。旧记录可缺省或为 null。
+  模型摘要另附 `weight_origin`（`random` 随机初始化或 `checkpoint` 载入权重）、`training_steps`（本实例在程序内实际写回的优化器步数）及 `trained_corpus`（最近一次连续训练使用的语料名称，未训练或仅单步更新时可为 `null`）。副本预览不计步；检查点载入前的训练历史未知。前向追踪在计算时冻结这些字段，读取历史追踪时返回当时的状态。旧记录可缺省或为 null。重名实例在加载时自动追加 `#2`、`#3` 区分，连续训练自动新建的模型命名为 `<preset> · 训练（<语料名>）`。
 - **`POST /api/models/load`**
   请求体：
   ```json
@@ -275,9 +275,10 @@
   - `POST /api/traces/backward`（输入文本+目标，返回完整反向微算子梯度磁带 + AdamW 六元组预览）
     - `backward_ops[]` 可附带 `forward_input_tensor_id`、`forward_output_tensor_id`。两者分别引用同一次训练中该模块的主输入和主输出，在更新之前冻结。词嵌入的输入是离散词元编号，交叉熵节点的输入是完整 logits，输出是交叉熵标量。
     - `adamw_params[]` 的旧权重、裁剪后梯度、一阶矩、二阶矩、权重差值和新权重来自同一 `backward_id`。默认在模型副本上执行一步 AdamW，`apply_update=true` 将结果写回当前模型。
+  - `POST /api/training/sessions/{session_id}/control`（`action: "start" | "pause" | "stop"`；对已 `completed`/`stopped` 会话执行 `pause`/`stop` 幂等返回当前摘要，避免训练极快完成时产生 422 竞态）
   - `WS /api/ws/train/{session_id}`（实时推送每步 loss/lr/grad_norm/续写样例/快照索引）
 - **Phase 7 (`interp_api`)**:
   - `POST /api/interp/logit-lens`
   - `POST /api/interp/dla`
-  - `POST /api/interp/activation-patching`
+  - `POST /api/interp/activation-patching`（响应含 `target_token`、`contrast_token` 与 `contrast_token_id`，确保干扰词元同时提供解码文本与词元 ID）
   - `POST /api/interp/precision-compare`

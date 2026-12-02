@@ -21,8 +21,13 @@
    - JSON 统计与溯源响应绝不能出现非法 JSON `Infinity`/`NaN`——须按契约转换（有限值参与 `min/max/mean/std/hist`，单独报告 `neg_inf_count`/`pos_inf_count`/`nan_count`，单值表示为字符串 `"-Infinity"` 或 `null` + `special` 标记）。
 5. **中文教学友好**：用户可见文本、算子说明、错误提示均为**简体中文**，专业术语首次或卡片标题附英文（如 `注意力打分 (QKᵀ MatMul)`）。代码标识符与日志使用清晰英文。
 6. **最小可验收交付**：每个阶段完成前必须自跑全部对应测试与语法/类型检查，确保零报错、零未通过用例。
+7. **多 AI 协同变更记录（强制）**：本项目由多个 AI 交替协作修改，所有 AI 必须遵守：
+   - **动手前**：先阅读 [CHANGELOG.md](CHANGELOG.md) 最新 2–3 条记录，确认前后端最新状态与接口变动；
+   - **改完后**：在 [CHANGELOG.md](CHANGELOG.md) 的「变更历史」最顶部按模板倒序追加本次改动说明（包含时间、执行 AI、改动目的、前后端变更、关键文件、验证结果与交接提示）；
+   - **契约与服务同步**：若改动了后端 REST/WS 字段或行为，必须同步更新 [docs/API_CONTRACT.md](docs/API_CONTRACT.md)，并在变更记录中注明本地 `:8000` 后端是否已重启生效。
 
 ## 3. 权威文档索引
+- 多 AI 协同变更记录（每次改动必读必写）：[CHANGELOG.md](CHANGELOG.md)
 - 总架构设计：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 前后端接口与二进制协议契约：[docs/API_CONTRACT.md](docs/API_CONTRACT.md)
 - MiniMind 基准参考实现：[reference/minimind/model_minimind.py](reference/minimind/model_minimind.py)
