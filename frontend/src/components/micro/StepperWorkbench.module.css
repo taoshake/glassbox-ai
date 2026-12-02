@@ -23,6 +23,7 @@
   .views .mobileNetwork { display: inline-flex; color: var(--accent); background: #fff; border-color: var(--line); }
 }
 .transport { padding: 12px 0; }
+.replayRoute { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; font-size: 13px; }
 .transport button { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; }
 .transport label { color: var(--muted); font-size: 12px; }
 .progress { margin-right: auto; font-size: 13px; font-variant-numeric: tabular-nums; }

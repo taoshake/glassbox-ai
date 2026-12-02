@@ -26,6 +26,83 @@
 
 ## 变更历史（最新在最前）
 
+## [2026-12-02 20:26] 全站光学玻璃插画、分模块原理解读体系、3D 质感与界面精修（并同步刷新桌面版）
+- **执行 AI**：Antigravity（全程独立完成，未调用 Codex）
+- **Git Commit**：见本条提交记录（同步归档前序未提交的 Codex 阶段 9–11 源码与本轮美术/文案/界面升级）
+- **改动目的**：按用户要求在 Codex 完成 3D 剖面整机与桌面应用的基础上，补齐拆分到每个部分的通俗原理解读文案与成套光学玻璃美术素材，优化全站及 3D 观感，并遵循 [docs/ART_HANDOFF.md](docs/ART_HANDOFF.md) 指令同步刷新桌面应用前端。
+- **核心变更**：
+  - **后端**：无变更（完全沿用既有 REST/Binary/WS 契约与计算逻辑）。
+  - **美术素材**：
+    - 新生成 6 幅与原封面完全同源的微距光学玻璃编辑插画（象牙白无接缝浅底 + `mix-blend-mode: multiply` 柔和羽化融合，零文字/无边框）：`structure-cutaway.jpg`、`tensor-microscope.jpg`、`weight-surgery.jpg`、`interp-prism.jpg`、`model-gallery.jpg`、`training-flow.jpg`，并完整登记在 [frontend/src/assets/illustrations/ARTWORK.md](frontend/src/assets/illustrations/ARTWORK.md)。
+  - **原理教学文案与组件**：
+    - 新建模块化中文原理库 [frontend/src/content/principleGuides.ts](frontend/src/content/principleGuides.ts)，为**推理整机与全部 22 类层内部件**（词嵌入、层结构、RMSNorm、Q/K/V、RoPE、多头注意力与 GQA、输出投影、两处残差旁路、SwiGLU 门控/上投影/逐项门控/下投影、MoE 路由/专家/合并、最终归一化、词表投影、采样）、**训练 4 阶段与损失/AdamW 优化器全套部件**（预测分数、目标词元、NLL、MoE 辅助损失、反向起点、`p−y` 梯度、梯度裁剪、一阶/二阶动量、旧/新权重）、**推理/训练子视图**以及**全部 5 大探索工具与 4 项可解释性实验**分别编写「一句话直觉 + 生活类比 + 为何需要 + 看图重点 + 公式直觉」。
+    - 新建 [frontend/src/components/common/PrincipleCard.tsx](frontend/src/components/common/PrincipleCard.tsx)（含 3D 侧栏紧凑解读卡 `PrincipleCard` 与页面横幅导读条 `SectionPrincipleStrip`），分别接入 `StructureExplorer`、`TrainingMachine`、`StepperWorkbench`、`LiveTrainingPanel` 及全部 5 个探索工具工作台。
+  - **界面与 3D 观感优化**：
+    - 升级 `AdvancedHeading` 支持右侧光学插画与副标题展示，替换原有简易占位方块；同步更新 `LessonHero` 导语以贴合三维剖面整机。
+    - 优化 `index.css`（毛玻璃吸顶顶栏、柔和径向浅底光晕、按钮渐变与过渡质感、卡片轻层次阴影）。
+    - 按 `docs/ART_HANDOFF.md` 地图精修 `StructureCanvas`、`StructureParts` 与 `StructureCanvas.module.css`（增强透明玻璃顶盖 clearcoat 折射与高光层次、陶瓷质感底座与金属导轨、磨砂半透明 3D 投影标签、3D 视口与右侧解读栏等高内部滚动避免留白及规避 R3F `ResizeObserver` 高度反馈循环）。
+  - **测试与桌面刷新**：
+    - 新增 [frontend/src/__tests__/principleGuides.test.ts](frontend/src/__tests__/principleGuides.test.ts) 覆盖稠密/MoE 全部结构部件、训练四阶段及全部页面导读条。
+    - 按 `docs/ART_HANDOFF.md` 执行 `powershell -ExecutionPolicy Bypass -File .\desktop\build.ps1 -RefreshFrontend -OutputDirectory .\release\GlassBoxAI-Handoff\GlassBoxAI` 刷新桌面应用界面。
+- **关键文件**：
+  - 文案与组件：`frontend/src/content/principleGuides.ts`、`frontend/src/components/common/{PrincipleCard.tsx,PrincipleCard.module.css,AdvancedHeading.tsx,AdvancedHeading.module.css,LessonHero.tsx}`
+  - 插画素材：`frontend/src/assets/illustrations/{ARTWORK.md,structure-cutaway.jpg,tensor-microscope.jpg,weight-surgery.jpg,interp-prism.jpg,model-gallery.jpg,training-flow.jpg}`
+  - 界面与 3D 接入：`frontend/src/index.css`、`frontend/src/components/macro/{StructureExplorer.tsx,StructureExplorer.module.css,StructureCanvas.tsx,StructureCanvas.module.css,StructureParts.tsx}`、`frontend/src/components/backprop/{TrainingMachine.tsx,TrainingMachine.module.css,LiveTrainingPanel.tsx}`、`frontend/src/workbenches/{Stepper,Macro3D,Tensor,Params,Interp,ModelHub}Workbench.tsx`
+  - 新增测试：`frontend/src/__tests__/principleGuides.test.ts`
+- **验证结果**：
+  - `npm --prefix frontend run typecheck`：0 错误。
+  - `npm --prefix frontend run test`：**18 个测试文件 / 161 项测试全部通过**。
+  - `desktop/build.ps1 -RefreshFrontend`：Vite 生产构建成功（17.30s），桌面应用 `release/GlassBoxAI-Handoff/GlassBoxAI` 界面已刷新。
+  - 浏览器实机验收（`http://127.0.0.1:5173/`，1280px）：推理 3D 剖面 + 展开原理卡、训练 3D AdamW 剖面 + 展开原理卡、连续训练导读条、5 大探索工具封面与原理卡全部实拍确认，3D 画布高度锁定 404.80px 无抖动、公式排版清晰、**0 控制台错误、0 HTTP 4xx/5xx 请求**。
+- **交接与运行注意**：
+  - 本轮仅修改前端与文档，未改动后端 Python 代码，本地 `:8000` 后端无需重启。
+  - 已更新解压后的桌面应用 `release/GlassBoxAI-Handoff/GlassBoxAI/GlassBoxAI.exe`；若需重新分发最新压缩包（`Windows-x64.zip` / `Source.zip`），可再执行 `.venv\Scripts\python.exe -X utf8 .\tools\package_handoff.py`。
+
+---
+
+## [2026-12-02 19:26] 训练整机三维、Windows 桌面应用与美术交接包
+- **执行 AI**：Codex
+- **Git Commit**：`uncommitted`（交付使用当前工作树，包含之前尚未提交的阶段九、十源码）
+- **改动目的**：让学习者沿同一台模型观察一次训练，让美术团队能双击演示并从可编辑源文件继续工作。
+- **核心变更**：
+  - **后端**：既有 REST/WS 契约与计算逻辑沿用。桌面启动入口以专用本地端口同时提供 FastAPI 与前端生产资源。
+  - **前端**：训练页增加可剖开的三维整机，按前向预测、损失、梯度回传、AdamW 更新切换路径。模块级读数和参数明细绑定同一训练记录；二维与连续训练仍可访问。
+  - **桌面与交付**：WinForms/WebView2 桌面壳、独立的 CPython/PyTorch 运行时、相对资源路径、中文启动说明与可复现构建。打包工具收集工作树源文件、依赖清单、阶段方案、素材及交接资料，提供完整包和源码包。
+  - **文档/测试**：[阶段任务书](docs/PHASE_11_SPEC.md)、[美术接手指南](docs/ART_HANDOFF.md)、[开发过程实测记录](docs/acceptance/training-app/REPORT.md)及训练结构回归测试。
+- **关键文件**：`frontend/src/components/backprop/{TrainingMachine.tsx,TrainingMachine.module.css,trainingStructure.ts}`、共享的 `components/macro/Structure*`、`desktop/`、`tools/package_handoff.py`、`tools/requirements-win-dev.txt`。
+- **验证结果**：打包前的开发检查中 typecheck、17 个文件共 158 项前端测试及生产构建完成；较早的移动副本测试与开发版训练数值记录详见报告。依用户最终要求，本轮止于打包，最终 ZIP 的运行及解压验收留给接收方。
+- **交接与运行注意**：运行 `release/GlassBoxAI-Handoff/GlassBoxAI/GlassBoxAI.exe`；编辑 `Source/` 后可用 `desktop/build.ps1 -RefreshFrontend` 更新应用界面。桌面后端随窗口管理，未因本轮修改重启原开发服务 `:8000`。
+
+---
+
+## [2026-12-02 18:53] 三维主视图改为可逐层剖开的模型结构
+- **执行 AI**：Codex
+- **Git Commit**：`uncommitted`
+- **改动目的**：先学习整台模型由哪些模块组成，再拆开一层观察信息流，最后按需核对本次计算。
+- **核心变更**：
+  - **后端**：无接口或计算逻辑变动。
+  - **前端**：「推理过程」和「探索工具 → 模型结构与计算图」默认进入同一台 R3F 模型。闭合时显示实际的层、头和前馈/专家阵列，开层后可点选内部模块、沿连接前后浏览，或跟随真实运算播放。已加载但尚未推理时依据配置展示结构；运行后绑定真实算子、张量、头坐标及专家执行情况。逐格数值回放与矩阵乘法扫掠提供独立的进阶入口。
+  - **文档/测试**：新增[阶段任务书](docs/PHASE_10_SPEC.md)、[验收报告与两张实拍](docs/acceptance/model-structure/REPORT.md)、配置/实测拓扑及空间布局回归测试。
+- **关键文件**：`frontend/src/components/macro/{modelStructure,structureTypes,structureSpace}.ts`、`StructureExplorer.tsx`、`StructureCanvas.tsx`、`StructureParts.tsx`、`StructureWires.tsx` 及样式；`frontend/src/workbenches/{StepperWorkbench,Macro3DWorkbench}.tsx`、`registry.ts`；`frontend/src/__tests__/{structureSpace,structureTopology}.test.ts`。
+- **验证结果**：前端类型检查、16 个文件共 155 项测试、生产构建通过。真实浏览器验收稠密、MoE 和 8 层模型，含剖视实物拾取、头 3 准确下钻、配置模式、分屏联动、390px 手机及无 WebGL 导航。构建保留现有三维/布局依赖的大代码块提示。
+- **交接与运行注意**：本轮验收中观察到原 `:8000` 已无监听，确认空闲后已启动项目当前后端并验证 health=ok。该进程为新的内存运行时；`:5173` Vite 和独立 `:5174` 预览服务未被替换。
+
+---
+
+## [2026-12-02 17:43] 逐运算单步执行机增加真实前向 3D 回放
+- **执行 AI**：Codex
+- **Git Commit**：`uncommitted`
+- **改动目的**：在同一条前向记录中观察当前算子的输入、操作、输出及单格来源，连续核对注意力七步。
+- **核心变更**：
+  - **后端**：无。复用现有二进制切片、单值、标量溯源与追踪权重引用。
+  - **前端**：步骤详情增加二维/3D 切换，顶层新增完整回放和注意力七步入口。按原始坐标实例化绘制正负柱、掩码、路由及采样数据；跨步保留视角，完整行与点积按真实记录核对。
+  - **文档/测试**：新增阶段九任务书、逐项算子覆盖表、三张实拍、HTTP 复核脚本与三组回放回归测试。
+- **关键文件**：`StepperWorkbench.tsx`、`OperationStage.tsx`、`frontend/src/components/micro/replay/`、[阶段任务书](docs/PHASE_09_SPEC.md)、[完整文件清单与验收数据](docs/acceptance/step-replay/REPORT.md)。
+- **验证结果**：typecheck、148/148 个前端测试、生产构建通过。8 词元稠密 87 步/89 槽、MoE 131 步/135 槽均实测双向遍历。七步相机保持、真实射线拾取、完整概率行与 QK/PV 贡献、长窗口、手机触摸、网络失败重试与 WebGL 降级通过。
+- **交接与运行注意**：基于包含 Antigravity 协作协议及接口同步的 `f259be8` 实现。`:8000` 后端沿用既有进程，无需重启，`:5173` 提供 Vite 预览。`start.bat` 实测发生在这两个端口已有服务的环境。当前前向目录 50 种类型均有专用场景；未来未知类型和标为 `surgery_modified` 的改写步骤进入通用视图。
+
+---
+
 ## [2026-12-02 16:58] 建立多 AI 协同变更日志机制并同步最新接口契约
 - **执行 AI**：Antigravity
 - **Git Commit**：见本条提交记录

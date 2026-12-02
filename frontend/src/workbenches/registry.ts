@@ -18,7 +18,7 @@ export interface WorkbenchDefinition {
 }
 
 export const workbenches: WorkbenchDefinition[] = [
-  { id: 'macro3d', order: 1, name: '宏观计算图 & 3D', icon: Boxes, component: Macro3DWorkbench },
+  { id: 'macro3d', order: 1, name: '模型结构与计算图', icon: Boxes, component: Macro3DWorkbench },
   { id: 'stepper', order: 2, name: '逐运算单步执行机', icon: ListTree, component: StepperWorkbench },
   { id: 'tensor', order: 3, name: '张量显微镜', icon: Grid3X3, component: TensorWorkbench },
   { id: 'params', order: 4, name: '参数解剖 & 手术台', icon: SlidersHorizontal, component: ParamsWorkbench },

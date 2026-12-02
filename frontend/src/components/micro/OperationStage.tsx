@@ -267,9 +267,10 @@ function ScalarDrawer({ children, close }: { children: ReactNode; close: () => v
   </dialog>, document.body);
 }
 
-export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPrecision, initialOutput = 0, initialCoord, initialVectorOpen = false }: {
+export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPrecision, initialOutput = 0, initialCoord, initialVectorOpen = false, onOutputSlotChange }: {
   trace: TraceSummary; op: OpRecord; cursor: VectorCursor; onMove: (key: string, value: number) => void;
   fullPrecision: boolean; onPrecision: (full: boolean) => void; initialOutput?: number; initialCoord?: number[]; initialVectorOpen?: boolean;
+  onOutputSlotChange?: (slot: number) => void;
 }) {
   const [input, setInput] = useState(initialSelection);
   const [output, setOutput] = useState({...initialSelection, slot: initialOutput});
@@ -279,6 +280,7 @@ export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPre
     if (initialCoord) setOutput({slot: initialOutput, fixed: initialCoord.slice(0, -2), coord: initialCoord});
   }, [initialCoord, initialOutput]);
   const selectOutput = (next: PaneSelection) => {
+    if (next.slot !== output.slot) onOutputSlotChange?.(next.slot);
     const binding = op.outputs[next.slot];
     const ref = binding && trace.tensors[binding.tensor_id];
     if (ref && next.coord) {
@@ -309,7 +311,7 @@ export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPre
         if (cursor[axis] === value) return;
         setOutput({...initialSelection, slot: output.slot});
         onMove(axis, value);
-      }} outputIndex={output.slot} onOutputChange={slot => setOutput({...initialSelection, slot})}
+      }} outputIndex={output.slot} onOutputChange={slot => selectOutput({...initialSelection, slot})}
         onInspect={inspectCell} selected={output.coord} closeInspect={() => setOutput({...output, coord: null})}
         initialVectorOpen={initialVectorOpen}/>
     </section>

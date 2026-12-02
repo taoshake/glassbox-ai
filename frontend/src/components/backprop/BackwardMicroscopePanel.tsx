@@ -5,6 +5,8 @@ import { useAppStore } from '../../store/useAppStore';
 import type { BackwardTraceSummary } from '../../types/extended';
 import { exactScalar, formatScalar } from '../common/ScalarFormat';
 import { TrainingDiagram } from './TrainingDiagram';
+import { TrainingMachine } from './TrainingMachine';
+import machineStyles from './TrainingMachine.module.css';
 import styles from './Backward.module.css';
 
 const optimizerFields = [
@@ -17,6 +19,7 @@ const optimizerFields = [
 ] as const;
 
 export function BackwardMicroscopePanel() {
+  const [view, setView] = useState<'model'|'diagram'>('model');
   const modelId = useAppStore(state => state.activeModelId);
   const globalText = useAppStore(state => state.promptText);
   const addBos = useAppStore(state => state.addBos);
@@ -111,6 +114,11 @@ export function BackwardMicroscopePanel() {
         <span>{trace.applied ? '已写回当前模型' : '副本已更新'}</span>
       </div>}
     </form>
-    <TrainingDiagram result={trace?.result} formId={formId} busy={busy} canRun={canRun} writeBack={applyUpdate} />
+    <div className={machineStyles.views} role="group" aria-label="训练观察方式">
+      <button aria-pressed={view === 'model'} onClick={()=>setView('model')}>训练结构 3D</button>
+      <button aria-pressed={view === 'diagram'} onClick={()=>setView('diagram')}>二维训练图</button>
+    </div>
+    {view === 'model' ? <TrainingMachine result={trace?.result} formId={formId} busy={busy} canRun={canRun} writeBack={applyUpdate}/>
+      : <TrainingDiagram result={trace?.result} formId={formId} busy={busy} canRun={canRun} writeBack={applyUpdate}/>}
   </div>;
 }

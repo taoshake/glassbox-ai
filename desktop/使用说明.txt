@@ -1,0 +1,17 @@
+GlassBox AI · Windows x64 桌面版
+
+1. 将整个交付包解压到本机目录，双击 GlassBoxAI.exe。第一次加载 PyTorch 可能需要稍等。
+2. 从“推理过程”或“训练过程”进入学习工作台。关闭应用窗口会结束本次本地计算服务，释放内存/显存。
+3. 以后再次双击同一目录中的 EXE 会激活已有窗口。不同目录的副本使用独立会话。
+
+系统条件
+Windows 10/11 x64，.NET Framework 4.8 或更高，以及 Microsoft Visual C++ 2015–2022 x64 运行库。
+内嵌窗口使用系统的 Microsoft Edge WebView2 Runtime；组件缺失时可以点击“在默认浏览器打开”，并保留启动窗口。三维画面需浏览器 WebGL2。
+内置 CPython 3.12 与 PyTorch CUDA 12.8。支持的 NVIDIA 显卡和兼容驱动可加速运算，其他情况使用 CPU。解压后无需安装 Node.js、Python 或下载模型即可运行内置示例。
+
+移动和故障排查
+请整体复制 GlassBoxAI 目录。runtime 保存 Python 与 PyTorch，frontend/dist 保存界面，reference 保存分词器和模型源码。
+窗口中的“查看启动日志”可打开诊断记录；日志和内嵌浏览器配置存放在 %LOCALAPPDATA%\GlassBoxAI\Desktop\ 下按应用路径区分的目录。应用只在本机 127.0.0.1 的临时端口提供服务，与开发预览端口相互独立。
+
+发行依赖
+Python 许可见 runtime/LICENSE.txt。运行库版本和各依赖许可位置见 runtime/runtime-manifest.json。WebView2 SDK 的许可与第三方声明在 webview2/LICENSE.txt 和 webview2/NOTICE.txt；前端依赖说明见 THIRD_PARTY_FRONTEND.txt。

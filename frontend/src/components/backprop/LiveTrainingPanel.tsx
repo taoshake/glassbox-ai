@@ -5,6 +5,9 @@ import { useAppStore } from '../../store/useAppStore';
 import type { CorpusInfo, TrainingSessionRequest, TrainingSessionSummary, TrainingStepMetric } from '../../types/extended';
 import { CheckpointTimeMachine } from './CheckpointTimeMachine';
 import { LiveMetricsChart } from './LiveMetricsChart';
+import { SectionPrincipleStrip } from '../common/PrincipleCard';
+import { SECTION_GUIDES } from '../../content/principleGuides';
+import trainingFlowArt from '../../assets/illustrations/training-flow.jpg';
 import styles from './LiveTraining.module.css';
 
 type SessionView = Omit<TrainingSessionSummary, 'snapshots'> & { snapshotSteps: number[] };
@@ -256,6 +259,7 @@ export function LiveTrainingPanel() {
     }
   }
   return <div className={styles.layout}>
+    <SectionPrincipleStrip guide={SECTION_GUIDES.training_live} illustration={trainingFlowArt} defaultOpen />
     <TrainingConfig locked={pending || opening || (running && !pollError)} />
     <section className="panel" aria-label="训练控制">
       <div className={styles.heading}><h3>训练控制 <small>Run Control</small></h3>

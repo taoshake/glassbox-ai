@@ -1,0 +1,36 @@
+.panel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.tools, .legend, .legend span, .tools span, .tools button, .fallback > div { display: flex; align-items: center; gap: 6px; }
+.tools { justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tools span, .tools button { font-size: 12px; }
+.tools span, .axis, .legend { color: var(--muted); }
+.tools button { padding: 3px 7px; }
+.stage { position: relative; height: clamp(285px, 38vh, 430px); min-width: 0; isolation: isolate; background: #f8f7fc; }
+.stage canvas { display: block; touch-action: none; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.axes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.axes g { visibility: hidden; }
+.axes line { stroke: #8c849c; stroke-width: 1; }
+.axes text { dominant-baseline: central; fill: #4a415c; font: 11px/1.1 'Segoe UI','Microsoft YaHei UI',sans-serif; paint-order: stroke; stroke: #fffdfc; stroke-width: 3px; stroke-linejoin: round; }
+.axes [data-active] text { fill: #47308b; font-weight: 700; }
+.dial { position: absolute; top: 7px; right: 7px; width: clamp(68px,8vw,96px); padding: 4px 5px 0; border: 1px solid #ded7ea; border-radius: 8px; background: #fffdfbdf; color: #5b516d; text-align: center; pointer-events: none; }
+.dial strong { font-size: 10px; font-weight: 600; }
+.dial svg { display: block; width: 100%; }
+.legend { gap: 6px 13px; flex-wrap: wrap; padding: 6px 11px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.legend small { margin-left: auto; }
+.legend i { width: 11px; height: 11px; border-radius: 3px; }
+.positive { background: #7654c6; }
+.negative { background: #df8656; }
+.mask { background: repeating-linear-gradient(135deg,#553a84 0 2px,#cabbe2 2px 4px); }
+.infinity { background: #e855c4; }
+.nan { background: #f8d544; }
+.maximum { border: 2px solid #b07809; }
+.category { background: #91a4c6; }
+.axis, .hover { font-size: 12px; margin: 3px 11px 6px; }
+.hover { display: block; color: var(--accent); overflow-wrap: anywhere; }
+.fallback { display: grid; justify-items: center; align-content: center; gap: 9px; height: 100%; padding: 16px; color: var(--muted); text-align: center; }
+.fallback strong { color: var(--ink); }
+@media (max-width: 600px) {
+  .stage { height: clamp(250px, 34vh, 310px); }
+  .tools { padding: 5px 7px; gap: 4px; }
+  .legend { padding-inline: 8px; gap: 4px 8px; }
+}

@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
 import { AdvancedHeading } from '../components/common/AdvancedHeading';
+import { SectionPrincipleStrip } from '../components/common/PrincipleCard';
+import { SECTION_GUIDES } from '../content/principleGuides';
+import modelGalleryArt from '../assets/illustrations/model-gallery.jpg';
 import { useState } from 'react';
 import { Boxes, Database, Play, SlidersHorizontal } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
@@ -261,7 +264,13 @@ export default function ModelHubWorkbench() {
   }
 
   return <main className={styles.hub}>
-    <AdvancedHeading title="模型与权重中心" icon={Boxes} />
+    <AdvancedHeading
+      title="模型与权重中心"
+      subtitle="加载不同规模的稠密或混合专家（MoE）预设，或自定义层数、头数与维度，实时核对参数拆解并切换体验。"
+      illustration={modelGalleryArt}
+      icon={Boxes}
+    />
+    <SectionPrincipleStrip guide={SECTION_GUIDES.tool_models} defaultOpen={false} />
     <PresetMatrix presets={presets} pending={pending} onLoad={load} />
     <div className={styles.columns}>
       {presets.length > 0 && <ArchitectureBuilder presets={presets} pending={pending} onLoad={load} />}

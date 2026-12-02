@@ -1,0 +1,23 @@
+GlassBox AI · Windows 桌面版与美术交接
+
+打开应用
+完整解压 Windows-x64.zip。进入 GlassBoxAI-Handoff → GlassBoxAI，双击 GlassBoxAI.exe。
+整份 GlassBoxAI 文件夹可以移动。EXE、runtime、webview2、backend、frontend 和 reference 一起复制。
+建议在本机短路径解压，例如 D:\GlassBoxAI。完整包解压后需约 5 GB 空间，另预留压缩包所占空间。
+
+开始看训练
+在顶栏选「训练过程」。先拆开一层认识部件，再选「运行一步训练」。
+在「梯度回传」看损失如何沿原模型回传；在「权重更新」切换参数，展开更新前、梯度和更新后数值。
+默认在模型副本上训练。关闭应用窗口会同时结束它自己的计算服务；本次内存中的模型和记录随之释放。
+
+给美术和下一位实现者
+Source 是当前完整可编辑的工作树快照。先打开 Source\docs\ART_HANDOFF.md。
+其中有教学设计理由、数据与几何的对应关系、三维材质和镜头位置、图片与提示词、程序入口，以及把改好的界面更新到现有 EXE 应用目录的命令。
+Source\AGENTS.md 是协作规范，Source\CHANGELOG.md 记录历轮交接，Source\docs\acceptance 中有实际界面截图。
+Source.zip 适合单独传递源码和设计资料。要直接双击演示，请交付 Windows-x64.zip。
+
+系统
+Windows 10/11 x64，.NET Framework 4.8、Microsoft Visual C++ 2015–2022 x64 运行库。
+内嵌窗口使用 Microsoft Edge WebView2 Runtime；缺少时可在启动窗口选择默认浏览器。
+应用随包提供 Python、PyTorch 和内置分词器。内置示例可离线打开；兼容的 NVIDIA 驱动支持 CUDA 加速，也可使用 CPU。
+更详细的运行说明在 GlassBoxAI\使用说明.txt。归档 SHA-256 在交付 ZIP 旁，源码文件清单在 SOURCE_SHA256.txt，供接收方自行核验。

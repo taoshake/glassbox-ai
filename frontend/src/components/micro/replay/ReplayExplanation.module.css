@@ -1,0 +1,21 @@
+.block { min-width: 0; margin: 9px 0 0; }
+.block h4 { color: var(--ink); font-size: 14px; margin: 0 0 4px; }
+.block p { margin: 3px 0 7px; }
+.equation, .paging { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 15px; margin-block: 5px; }
+.equation span { font-size: 13px; }
+.equation code { color: var(--accent); }
+.scroll { overflow: auto; max-height: 240px; border: 1px solid var(--line); border-radius: 6px; }
+.scroll table { border-collapse: separate; border-spacing: 0; width: 100%; }
+.scroll th, .scroll td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: right; font-size: 12px; white-space: nowrap; }
+.scroll th:first-child { text-align: left; }
+.scroll thead th { position: sticky; top: 0; color: var(--muted); background: var(--surface-soft); }
+.paging button { padding: 2px 7px; font-size: 12px; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 5px 0 8px; }
+.facts div { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 5px; }
+.facts dt, .inputs { color: var(--muted); font-size: 12px; }
+.facts dd { margin: 0; font-size: 13px; }
+.inputs { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.inputs code { color: var(--ink); }
+.rule { padding: 5px 0; }
+.details { margin-top: 7px; }
+.details summary { color: var(--accent); font-size: 13px; }

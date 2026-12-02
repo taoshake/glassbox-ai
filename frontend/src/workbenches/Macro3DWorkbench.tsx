@@ -1,4 +1,7 @@
 import { AdvancedHeading } from '../components/common/AdvancedHeading';
+import { SectionPrincipleStrip } from '../components/common/PrincipleCard';
+import { SECTION_GUIDES } from '../content/principleGuides';
+import structureCutawayArt from '../assets/illustrations/structure-cutaway.jpg';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { ArrowUpRight, Box, Columns2, GitFork, Layers3, SlidersHorizontal } from 'lucide-react';
 import { KatexFormula } from '../components/common/KatexFormula';
@@ -10,10 +13,11 @@ import styles from '../components/macro/Macro.module.css';
 
 const ComputeGraph2D = lazy(() => import('../components/macro/ComputeGraph2D'));
 const TensorCity3D = lazy(() => import('../components/macro/TensorCity3D'));
+const StructureExplorer = lazy(() => import('../components/macro/StructureExplorer'));
 const views = [
+  { id: 'city', label: '模型结构 3D', icon: Box },
   { id: 'graph', label: '2D 流程图', icon: GitFork },
-  { id: 'city', label: '3D 立体视图', icon: Box },
-  { id: 'split', label: '左右联动分屏', icon: Columns2 },
+  { id: 'split', label: '结构与流程对照', icon: Columns2 },
 ] as const;
 type View = typeof views[number]['id'];
 
@@ -104,44 +108,68 @@ export default function Macro3DWorkbench() {
   const selectedTensorId = useAppStore(state => state.selectedTensorId);
   const selectOp = useAppStore(state => state.selectOp);
   const loading = useAppStore(state => state.loadingTrace);
-  const [view, setView] = useState<View>('graph');
+  const [view, setView] = useState<View>('city');
+  const [showNumbers, setShowNumbers] = useState(false);
   const [graphNode, setGraphNode] = useState<ComputeNode | null>(null);
   const op = trace?.ops.find(item => item.op_id === selectedOpId);
   const group = view !== 'city' && op && graphNode?.ops.includes(op) ? graphNode : null;
-  const select = useCallback((id: string, tensorId?: string) => {
+  const select = useCallback((id: string, tensorId?: string, coord?: number[]) => {
     if (!tensorId) return selectOp(id);
     const member = useAppStore.getState().activeTrace?.ops.find(item => item.op_id === id);
     const param = member?.params.find(item => item.tensor_id === tensorId);
     if (!param && !member?.outputs.some(item => item.tensor_id === tensorId)) return selectOp(id);
     // Keep the clicked weight or secondary output associated with its operator in both panes.
-    useAppStore.setState({ selectedOpId: id, selectedTensorId: tensorId, selectedParamName: param?.param_name ?? null, selectedCoord: null });
+    useAppStore.setState({ selectedOpId: id, selectedTensorId: tensorId, selectedParamName: param?.param_name ?? null, selectedCoord: coord ?? null });
   }, [selectOp]);
   return <main className={styles.workbench}>
-    <AdvancedHeading title="宏观计算图与张量城" icon={Layers3}>
+    <AdvancedHeading
+      title="模型结构与计算图"
+      subtitle="从整机剖面到每个底层微算子，把神经网络的物理积木和真实数据依赖对照着看。"
+      illustration={structureCutawayArt}
+      icon={Layers3}
+    >
       {trace && <span>{new Set(trace.ops.flatMap(item => item.layer_idx === null ? [] : [item.layer_idx])).size} 层 · {trace.total_ops} 个算子</span>}
     </AdvancedHeading>
+    <SectionPrincipleStrip guide={SECTION_GUIDES.tool_macro} defaultOpen={false} />
     <div className={styles.views} role="group" aria-label="计算图视图">
       {views.map(({ id, label, icon: Icon }) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>
         <Icon size={16} aria-hidden/>{label}
       </button>)}
     </div>
-    <div className={styles.layout}>
+    <div className={view === 'graph' ? styles.layout : styles.single}>
       {trace?.ops.length ? <div key={trace.trace_id} className={view === 'split' ? styles.split : styles.single}>
         {view !== 'city' && <Suspense fallback={<p className={styles.empty} role="status">正在加载分层计算图…</p>}>
           <ComputeGraph2D trace={trace} selectedOpId={selectedOpId} onSelect={select} onNodeChange={setGraphNode}/>
         </Suspense>}
-        {view !== 'graph' && <Suspense fallback={<p className={styles.empty} role="status">正在加载三维张量空间…</p>}>
-          <TensorCity3D trace={trace} selectedOpId={selectedOpId} selectedTensorId={selectedTensorId} onSelect={select}/>
+        {view !== 'graph' && <Suspense fallback={<p className={styles.empty} role="status">正在加载模型结构…</p>}>
+          <StructureExplorer trace={trace} selectedOpId={selectedOpId} onSelect={select} onInspect={(id,coord) => {
+            const state = useAppStore.getState();
+            state.jumpToWorkbench('stepper', id);
+            const out = trace.ops.find(item => item.op_id === id)?.outputs[0];
+            if (out && coord) state.inspectTensor(out.tensor_id, coord);
+          }}/>
         </Suspense>}
-      </div> : <div className={styles.empty} role="status">
+      </div> : view !== 'graph' ? <Suspense fallback={<p role="status">正在装配模型结构…</p>}>
+        <StructureExplorer selectedOpId={null}/>
+      </Suspense> : <div className={styles.empty} role="status">
         <GitFork size={26} aria-hidden/>
         <p>{loading ? '正在等待前向追踪结果…' : trace ? '本次追踪没有记录算子。' : '在上方运行前向追踪，即可查看本次计算的算子与张量。'}</p>
       </div>}
-      <aside className={styles.details} aria-label="节点详情">
+      {view === 'graph' && <aside className={styles.details} aria-label="节点详情">
         <h2><SlidersHorizontal size={16} aria-hidden/>节点详情</h2>
-        {trace && op ? <Details key={trace.trace_id + op.op_id} trace={trace} op={op} group={group} city={view !== 'graph'} onSelect={select}/> :
+        {trace && op ? <Details key={trace.trace_id + op.op_id} trace={trace} op={op} group={group} city={false} onSelect={select}/> :
           <p>选择计算图节点或三维模块，可查看算子、输出张量与关联权重。</p>}
-      </aside>
+      </aside>}
     </div>
+    {trace && <details className={styles.numericTool} onToggle={e => setShowNumbers(e.currentTarget.open)}>
+      <summary>进阶数值工具 · 张量取值与矩阵乘法扫掠</summary>
+      {showNumbers && <Suspense fallback={<p role="status">正在加载数值工具…</p>}>
+        <div className={styles.layout}>
+          <TensorCity3D trace={trace} selectedOpId={selectedOpId} selectedTensorId={selectedTensorId} onSelect={select}/>
+          {op && <aside className={styles.details}><h2>所选数值模块</h2>
+            <Details key={trace.trace_id + op.op_id} trace={trace} op={op} group={null} city onSelect={select}/></aside>}
+        </div>
+      </Suspense>}
+    </details>}
   </main>;
 }

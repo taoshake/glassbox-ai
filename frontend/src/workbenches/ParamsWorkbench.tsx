@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
 import { AdvancedHeading } from '../components/common/AdvancedHeading';
+import { SectionPrincipleStrip } from '../components/common/PrincipleCard';
+import { SECTION_GUIDES } from '../content/principleGuides';
+import weightSurgeryArt from '../assets/illustrations/weight-surgery.jpg';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowUpRight, Grid2X2, ListPlus, SlidersHorizontal } from 'lucide-react';
 import { api, fetchPlane } from '../api/client';
@@ -164,12 +167,13 @@ function Atlas({ model }: { model: ModelSummary }) {
     setVisitedSurgery(true);
     setTab('surgery');
   }
-  if (!params.value) return <main className="workspace"><AdvancedHeading title="参数解剖与手术台" icon={SlidersHorizontal} />
+  if (!params.value) return <main className="workspace"><AdvancedHeading title="参数解剖与手术台" subtitle="透视模型 state_dict 权重矩阵、SVD 奇异值谱与词嵌入语义空间，在隔离副本上安全做因果手术。" illustration={weightSurgeryArt} icon={SlidersHorizontal} />
     <section className="panel"><Loading message="正在读取模型的参数目录…" {...params} /></section></main>;
   return <div className="workbench">
     <ParamTree parameters={params.value} selectedName={selected?.param_name ?? null} onSelect={select} />
     <main className={`workspace ${styles.workspace}`}>
-      <AdvancedHeading title="参数解剖与手术台" icon={SlidersHorizontal}>{model.name}</AdvancedHeading>
+      <AdvancedHeading title="参数解剖与手术台" subtitle="透视模型 state_dict 权重矩阵、SVD 奇异值谱与词嵌入语义空间，在隔离副本上安全做因果手术。" illustration={weightSurgeryArt} icon={SlidersHorizontal}>{model.name}</AdvancedHeading>
+      <SectionPrincipleStrip guide={SECTION_GUIDES.tool_params} defaultOpen={false} />
       <div className={styles.tabs} role="group" aria-label="参数分析视图">
         {tabs.map(({ id, title, icon: Icon }) => <button key={id} aria-pressed={id === tab}
           onClick={() => id === 'surgery' ? openSurgery() : setTab(id)}><Icon size={16} /> {title}</button>)}
@@ -198,7 +202,7 @@ export default function ParamsWorkbench() {
   const model = useAppStore(state => state.models.find(item => item.model_id === state.activeModelId));
   const jump = useAppStore(state => state.jumpToWorkbench);
   return model ? <Atlas key={model.model_id} model={model} />
-    : <main className="workspace"><AdvancedHeading title="参数解剖与手术台" icon={SlidersHorizontal} /><div className="panel">
+    : <main className="workspace"><AdvancedHeading title="参数解剖与手术台" subtitle="透视模型 state_dict 权重矩阵、SVD 奇异值谱与词嵌入语义空间，在隔离副本上安全做因果手术。" illustration={weightSurgeryArt} icon={SlidersHorizontal} /><div className="panel">
       <p>请先加载模型以查看参数。</p><button onClick={() => jump('models')}>打开模型中心</button>
     </div></main>;
 }

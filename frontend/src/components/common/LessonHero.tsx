@@ -7,12 +7,12 @@ import styles from './LessonHero.module.css';
 const chapters = {
   inference: {
     title: '模型怎样预测下一个词元？',
-    description: '每个词元（Token）对应一组数字，叫作向量。沿着流程图，看这些数字怎样变成下一个词元的预测概率。',
+    description: '每个词元（Token）对应一组数字，叫作向量。先在三维整机中剖开每一层看结构，再逐格追踪这些数字怎样变成下一个词元的预测概率。',
     image: glassTensor,
   },
   training: {
     title: '模型怎样从一次预测中学习？',
-    description: '从一句训练文本出发，看模型怎样衡量预测误差、回传梯度，再一步步调整权重。',
+    description: '从一句训练文本出发，沿着同一台三维模型依次观察前向预测、交叉熵损失、梯度回传与 AdamW 权重更新。',
     image: gradientValley,
   },
 };
