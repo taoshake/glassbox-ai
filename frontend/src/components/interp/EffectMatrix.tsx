@@ -7,6 +7,10 @@ interface EffectMatrixProps {
   tokenColumns?: string[];
 }
 
+export function EffectLegend() {
+  return <span className={styles.effectLegend}><span>正值</span><span>负值</span></span>;
+}
+
 export function EffectMatrix({ rows, label, tokenColumns }: EffectMatrixProps) {
   const matrix = normalizeEffectMatrix(rows, tokenColumns?.length);
   const peak = matrix.reduce((outer, row) =>
@@ -22,13 +26,13 @@ export function EffectMatrix({ rows, label, tokenColumns }: EffectMatrixProps) {
         </th>)}
       </tr></thead>
       <tbody>{matrix.map((row, layer) => <tr key={layer}>
-        <th scope="row">L{layer}</th>
+        <th scope="row">第 {layer + 1} 层</th>
         {row.map((value, col) => {
           if (value === null) return <td key={col} aria-label="缺少数据">—</td>;
           const strength = peak === 0 ? 0 : Math.abs(value) / peak;
-          const rgb = value < 0 ? '185, 102, 66' : '33, 139, 115';
+          const rgb = value < 0 ? '215, 132, 97' : '140, 125, 205';
           return <td key={col} title={String(value)}
-            style={{ backgroundColor: `rgba(${rgb}, ${0.75 * strength})`, fontVariantNumeric: 'tabular-nums' }}>
+            style={{ backgroundColor: `rgba(${rgb}, ${0.62 * strength})`, fontVariantNumeric: 'tabular-nums' }}>
             {value > 0 ? '+' : ''}{formatNumber(value, 4)}
           </td>;
         })}

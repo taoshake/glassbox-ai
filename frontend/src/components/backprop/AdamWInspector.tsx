@@ -5,6 +5,8 @@ import { KatexFormula } from '../common/KatexFormula';
 import { exactScalar, formatScalar } from '../common/ScalarFormat';
 import { adamwMatrices, formatAdamWTerms } from './adamw';
 import { TensorPlaneViewer } from './TensorPlaneViewer';
+import { VectorValues } from './VectorValues';
+import type { OptimizerView } from './trainingGraph';
 import styles from './Backprop.module.css';
 
 function AdamWCell({ backwardId, paramName, coord }: {
@@ -35,6 +37,8 @@ function AdamWCell({ backwardId, paramName, coord }: {
     </div>
     <p className={styles.meta}>第 {cell.step_num} 步 · 学习率 {exactScalar(cell.lr)} · β₁ {exactScalar(cell.beta1)}
       {' · β₂ '}{exactScalar(cell.beta2)} · ε {exactScalar(cell.eps)} · 权重衰减 λ {exactScalar(cell.weight_decay)}</p>
+    <p className={styles.insight}>梯度 g = {formatScalar(cell.grad)}，{cell.grad === 0 ? '这一坐标没有梯度推动' : `为降低损失，梯度项让权重${cell.grad > 0 ? '减小' : '增大'}`}；计入权重衰减，实际变化 ΔW = {formatScalar(cell.delta_w)}。
+      {cell.step_num === 1 && '第 1 步动量从零起步，偏差校正后，若梯度绝对值远大于 ε，自适应项就沿梯度反方向迈出约一个学习率 lr；衰减很小时，ΔW 因此接近 ±lr。'}</p>
     <KatexFormula latex={String.raw`m_t=\beta_1m_{t-1}+(1-\beta_1)g,\quad v_t=\beta_2v_{t-1}+(1-\beta_2)g^2`} />
     <KatexFormula latex={String.raw`\hat m_t=\frac{m_t}{1-\beta_1^t},\quad \hat v_t=\frac{v_t}{1-\beta_2^t}`} />
     <KatexFormula latex={String.raw`W_{\mathrm{new}}=W_{\mathrm{old}}-\eta\lambda W_{\mathrm{old}}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}`} />
@@ -64,38 +68,55 @@ function ParameterMatrices({ result, param }: { result: BackwardTraceSummary; pa
   </div>;
 }
 
-function ParameterList({ result }: { result: BackwardTraceSummary }) {
-  const [sort, setSort] = useState('update');
-  const params = useMemo(() => sort === 'update'
-    ? [...result.adamw_params].sort((a, b) => b.update_norm - a.update_norm)
-    : result.adamw_params, [result.adamw_params, sort]);
-  const [name, setName] = useState(params[0]?.param_name);
-  const param = params.find(item => item.param_name === name);
+function WeightVector({ result, param, field }: { result: BackwardTraceSummary; param: AdamWParamSummary; field: OptimizerView }) {
+  const columns = useMemo(() => {
+    const gradient = { label: '裁剪后梯度 g', tensor: result.tensors[param.grad_tensor_id] };
+    const old = { label: '更新前', tensor: result.tensors[param.w_old_tensor_id] };
+    if (field === 'old') return [old];
+    if (field === 'first') return [gradient, { label: '一阶动量 m', tensor: result.tensors[param.m_tensor_id] }];
+    if (field === 'second') return [gradient, { label: '二阶动量 v', tensor: result.tensors[param.v_tensor_id] }];
+    if (field === 'gradient') {
+      const raw = result.backward_ops.flatMap(op => op.param_grads).find(ref => ref.param_name === param.param_name);
+      const tensor = raw && result.tensors[raw.grad_tensor_id];
+      return tensor ? [{ label: '裁剪前梯度', tensor }, gradient] : [gradient];
+    }
+    return [old, gradient, { label: '变化量 ΔW', tensor: result.tensors[param.delta_w_tensor_id], signed: true },
+      { label: '更新后', tensor: result.tensors[param.w_new_tensor_id] }];
+  }, [param, result, field]);
+  const [matrices, setMatrices] = useState(false);
+  if (columns.some(column => !column.tensor)) return <p role="alert">本步缺少该参数的更新张量。</p>;
+  const embedding = param.param_name === 'model.embed_tokens.weight';
   return <>
-    <div className={styles.heading}>
-      <h2>参数更新显微镜 <small>AdamW</small></h2>
-      <label>参数排序 <select value={sort} onChange={event => setSort(event.target.value)}>
-        <option value="update">更新范数降序</option><option value="original">模型原序</option>
-      </select></label>
-    </div>
-    {params.length ? <>
-      <div className={styles.tableScroll}><table className={styles.paramTable}>
-        <caption>本步更新的 {params.length} 个参数</caption>
-        <thead><tr><th scope="col">参数</th><th scope="col">梯度范数 ‖g‖</th>
-          <th scope="col">更新范数 ‖ΔW‖</th><th scope="col">更新 / 权重</th></tr></thead>
-        <tbody>{params.map(item => <tr key={item.param_name} data-selected={item === param}>
-          <td><button aria-pressed={item === param} onClick={() => setName(item.param_name)}><code>{item.param_name}</code></button></td>
-          <td title={exactScalar(item.grad_norm)}>{formatScalar(item.grad_norm)}</td>
-          <td title={exactScalar(item.update_norm)}>{formatScalar(item.update_norm)}</td>
-          <td title={item.update_to_weight_ratio === null ? '旧权重范数为零' : exactScalar(item.update_to_weight_ratio)}>
-            {formatScalar(item.update_to_weight_ratio)}</td>
-        </tr>)}</tbody>
-      </table></div>
-      {param && <ParameterMatrices key={param.param_name} result={result} param={param} />}
-    </> : <p>本次追踪没有返回可检查的参数。</p>}
+    <div className={styles.weightIntro}><h3>{embedding ? '一个词元的权重向量' : '这个参数的权重向量'}</h3>
+      <span>形状 [{param.shape.join(' × ')}]</span></div>
+    <p className={styles.explain}>{embedding && '词表中的每一行对应一个词元。'}点选一行，比较同一坐标的更新；再点坐标查看公式。</p>
+    <VectorValues columns={columns} tokens={result.tokens} tokenRows={embedding} preferredColumn={columns.length - 1}
+      renderDetail={coord => <AdamWCell key={coord.join(',')} backwardId={result.backward_id} paramName={param.param_name} coord={coord} />} />
+    <details className={styles.more} onToggle={event => setMatrices(event.currentTarget.open)}>
+      <summary>查看动量与完整矩阵</summary>
+      {matrices && <ParameterMatrices result={result} param={param} />}
+    </details>
   </>;
 }
 
-export function AdamWInspector({ result }: { result: BackwardTraceSummary }) {
-  return <section className={`panel ${styles.inspector}`}><ParameterList key={result.backward_id} result={result} /></section>;
+export function AdamWInspector({ result, field, name, onSelect }: {
+  result: BackwardTraceSummary; field: OptimizerView; name?: string; onSelect: (name: string) => void;
+}) {
+  const [sort, setSort] = useState('original');
+  const params = useMemo(() => sort === 'update'
+    ? [...result.adamw_params].sort((a, b) => b.update_norm - a.update_norm)
+    : result.adamw_params, [result.adamw_params, sort]);
+  const param = params.find(item => item.param_name === (name ?? 'model.embed_tokens.weight')) ?? params[0];
+  return <section className={`panel ${styles.inspector}`}>
+    {param ? <>
+      {field === 'gradient' && <p className={styles.meta}>全局梯度范数由 {formatScalar(result.grad_global_norm_before_clip)}
+        {' 变为 '}{formatScalar(result.grad_global_norm_after_clip)}，裁剪系数为 {formatScalar(result.clip_coef)}。</p>}
+      <div className={styles.controls}><label>查看参数 <select value={param.param_name} onChange={event => onSelect(event.target.value)}>
+        {params.map(item => <option key={item.param_name}>{item.param_name}</option>)}</select></label>
+        <label>排序 <select value={sort} onChange={event => setSort(event.target.value)}>
+          <option value="original">模型顺序</option><option value="update">变化量范数降序</option></select></label></div>
+      <WeightVector key={param.param_name} result={result} param={param} field={field} />
+      <small>此参数的梯度范数 {formatScalar(param.grad_norm)} · 更新范数 {formatScalar(param.update_norm)} · 更新 / 权重 {formatScalar(param.update_to_weight_ratio)}</small>
+    </> : <p>本次追踪没有返回可检查的参数。</p>}
+  </section>;
 }

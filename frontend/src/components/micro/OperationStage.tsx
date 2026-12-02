@@ -1,15 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import type { EChartsOption, LineSeriesOption } from 'echarts';
 import { api, fetchPlane } from '../../api/client';
 import { useAppStore } from '../../store/useAppStore';
-import type { DeltaSummary, OpRecord, ProvenanceResult, Slot, TensorRef, TraceSummary } from '../../types/api';
+import type { DeltaSummary, FormattedScalar, OpRecord, ProvenanceResult, Slot, TensorRef, TraceSummary } from '../../types/api';
 import { KatexFormula } from '../common/KatexFormula';
 import { exactScalar } from '../common/ScalarFormat';
 import { SourceCodeViewer } from '../common/SourceCodeViewer';
 import { VirtualTensorGrid } from '../inspector/VirtualTensorGrid';
 import { MatrixHeatmapGL } from '../webgl/MatrixHeatmapGL';
 import { ProvenancePanel } from './ProvenancePanel';
+import { scalarText as actualText } from './provenanceFormat';
 import { StepperChart } from './StepperChart';
+import { VectorLesson } from './VectorLesson';
+import { outputCursor, type VectorCursor } from './vectorSlice';
 import styles from './OperationStage.module.css';
 
 interface Position {
@@ -96,10 +101,6 @@ function SlotPanel({ output = false, slots, trace, selection, onChange, supports
       </select></label>
       {output && <p className={styles.hint}>{supportsProvenance
         ? '点击任意输出单元格，展开该数值的精确标量算式拆解。' : '此算子未提供标量溯源，可点选单元格查看数值。'}</p>}
-      {output && supportsProvenance && selection.coord && <button
-        onClick={() => document.getElementById('stepper-cell-provenance')?.scrollIntoView({ block: 'start' })}>
-        查看 [{selection.coord.join(', ')}] 的标量算式 ↓
-      </button>}
       {tensor ? <TensorPlane tensor={tensor} position={selection}
         onChange={next => onChange({ slot: selection.slot, ...next })} /> : <p>缺少所选张量的元数据。</p>}
     </> : <p>此步骤没有{title}槽。</p>}
@@ -109,14 +110,19 @@ function SlotPanel({ output = false, slots, trace, selection, onChange, supports
 function OperatorCore({ trace, op }: { trace: TraceSummary; op: OpRecord }) {
   const [showSource, setShowSource] = useState(false);
   const selectParam = useAppStore(state => state.selectParam);
+  const inspect = useAppStore(state => state.inspectTensor);
+  const jump = useAppStore(state => state.jumpToWorkbench);
   return <section className={`panel ${styles.core}`}>
-    <h3>算子中心 <small>Operator Core</small></h3>
-    <h2>{op.display_name}</h2><code className="badge">{op.op_type}</code>
-    <p>{op.zh_explain}</p>
+    <h3>公式与权重 <small>{op.op_type}</small></h3>
     <KatexFormula latex={op.formula_latex} />
     {op.params.length > 0 && <><h4>关联权重 (Parameters)</h4><div className="tools">
-      {op.params.map(param => <button key={param.slot} onClick={() => selectParam(param.param_name)}
-        title="在参数解剖室中查看"><code>{param.param_name}</code> {trace.tensors[param.tensor_id] && shapeText(trace.tensors[param.tensor_id])} ↗</button>)}
+      {op.params.map(param => <div key={param.slot}>
+        <p><code>{param.param_name}</code> {trace.tensors[param.tensor_id] && shapeText(trace.tensors[param.tensor_id])}</p>
+        <div className="tools"><button onClick={() => {
+          inspect(param.tensor_id, undefined, param.param_name); jump('tensor');
+        }}>查看本次运算的权重</button>
+          <button onClick={() => selectParam(param.param_name)}>分析当前模型参数</button></div>
+      </div>)}
     </div></>}
     {Object.keys(op.attributes).length > 0 && <><h4>算子属性 (Attributes)</h4><dl className={styles.attributes}>
       {Object.entries(op.attributes).map(([name, value]) => <div key={name}><dt>{name}</dt>
@@ -194,19 +200,26 @@ function DeltaLens({ trace, op, position, onChange, locate }: {
 
 function CellProvenance({ trace, op, selection }: { trace: TraceSummary; op: OpRecord; selection: PaneSelection }) {
   const [result, setResult] = useState<ProvenanceResult>();
+  const [actual, setActual] = useState<FormattedScalar>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!selection.coord) return;
     let current = true;
-    const slot = op.outputs[selection.slot].slot;
-    api.provenance(trace.trace_id, op.op_id, { output_coord: selection.coord, top_k_contributors: 32,
-      ...(op.outputs.length > 1 && { output_slot: slot }) })
-      .then(value => { if (current) setResult(value); })
-      .catch(reason => { if (current) setError(reason instanceof Error ? reason.message : '标量溯源失败。'); });
+    const slot = op.outputs[selection.slot];
+    const request = op.supports_provenance
+      ? api.provenance(trace.trace_id, op.op_id, { output_coord: selection.coord, top_k_contributors: 32,
+        ...(op.outputs.length > 1 && { output_slot: slot.slot }) }).then(value => { if (current) setResult(value); })
+      : api.value(slot.tensor_id, selection.coord).then(value => { if (current) setActual(value); });
+    request.catch(reason => { if (current) setError(reason instanceof Error ? reason.message : '读取本次数值失败。'); });
     return () => { current = false; };
   }, [trace.trace_id, op, selection, attempt]);
-  if (result) return <ProvenancePanel op={op} result={result} />;
+  if (result) return <ProvenancePanel op={op} result={result} trace={trace} />;
+  if (actual) return <section className="panel"><h3>{op.display_name}</h3><p>{op.zh_explain}</p>
+    <p>坐标 [{selection.coord?.join(', ')}] 的实际输出是 <strong>{actualText(actual)}</strong>。</p>
+    <p>这一步记录了输出和运算规则，未记录该坐标的逐项算式。</p>
+    {op.formula_latex && <KatexFormula latex={op.formula_latex} />}
+  </section>;
   return <section className="panel" aria-live="polite">
     <h3>标量显微镜 <small>Scalar Microscope</small></h3>
     {error ? <><p role="alert">{error}</p><button onClick={() => { setError(''); setAttempt(n => n + 1); }}>重试溯源</button></>
@@ -214,27 +227,103 @@ function CellProvenance({ trace, op, selection }: { trace: TraceSummary; op: OpR
   </section>;
 }
 
-export function OperationStage({ trace, op }: { trace: TraceSummary; op: OpRecord }) {
+function ScalarDrawer({ children, close }: { children: ReactNode; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const mobile = window.matchMedia('(max-width: 899px)');
+    function open() {
+      if (el.open) el.close();
+      if (mobile.matches) el.showModal();
+      else el.show();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        closeRef.current();
+      }
+    }
+    open();
+    mobile.addEventListener('change', open);
+    window.addEventListener('keydown', escape);
+    return () => {
+      mobile.removeEventListener('change', open);
+      window.removeEventListener('keydown', escape);
+      el.close();
+      if (trigger?.isConnected && (el.contains(document.activeElement) || document.activeElement === document.body))
+        trigger.focus({preventScroll: true});
+    };
+  }, []);
+  return createPortal(<dialog className={styles.drawer} ref={dialog} aria-labelledby={title}
+    onCancel={event => { event.preventDefault(); close(); }}>
+    <div className={styles.drawerHead}><h2 id={title}>这个数字怎样算出来？</h2>
+      <button type="button" onClick={close} aria-label="关闭标量计算过程"><X size={18} /></button>
+    </div>
+    <div className={styles.drawerBody}>{children}</div>
+  </dialog>, document.body);
+}
+
+export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPrecision, initialOutput = 0, initialCoord, initialVectorOpen = false }: {
+  trace: TraceSummary; op: OpRecord; cursor: VectorCursor; onMove: (key: string, value: number) => void;
+  fullPrecision: boolean; onPrecision: (full: boolean) => void; initialOutput?: number; initialCoord?: number[]; initialVectorOpen?: boolean;
+}) {
   const [input, setInput] = useState(initialSelection);
-  const [output, setOutput] = useState(initialSelection);
+  const [output, setOutput] = useState({...initialSelection, slot: initialOutput});
   const [delta, setDelta] = useState<Position>(initialSelection);
+  const [advanced, setAdvanced] = useState(false);
+  useEffect(() => {
+    if (initialCoord) setOutput({slot: initialOutput, fixed: initialCoord.slice(0, -2), coord: initialCoord});
+  }, [initialCoord, initialOutput]);
+  const selectOutput = (next: PaneSelection) => {
+    const binding = op.outputs[next.slot];
+    const ref = binding && trace.tensors[binding.tensor_id];
+    if (ref && next.coord) {
+      const nextPosition = outputCursor(ref, op, binding.slot, next.coord);
+      for (const [key, value] of Object.entries(nextPosition)) {
+        if (cursor[key] !== value) onMove(key, value);
+      }
+    }
+    setOutput(next);
+  };
+  const inspectCell = (coord: number[]) => {
+    selectOutput({ slot: output.slot, fixed: coord.slice(0, -2), coord });
+  };
   const locate = (coord: number[]) => {
     const next = { coord, fixed: coord.slice(0, -2) };
     const inputSlot = op.inputs.findIndex(slot => slot.tensor_id === op.delta.input_tensor_id);
     const outputSlot = op.outputs.findIndex(slot => slot.tensor_id === op.delta.output_tensor_id);
     setInput({ ...next, slot: Math.max(0, inputSlot) });
-    setOutput({ ...next, slot: Math.max(0, outputSlot) });
+    selectOutput({ ...next, slot: Math.max(0, outputSlot) });
     setDelta(next);
   };
-  return <div className={styles.stage}>
-    <div className={styles.panes}>
-      <SlotPanel slots={op.inputs} selection={input} onChange={setInput} trace={trace} />
-      <OperatorCore trace={trace} op={op} />
-      <SlotPanel output slots={op.outputs} selection={output} onChange={setOutput} trace={trace} supportsProvenance={op.supports_provenance} />
-      <DeltaLens trace={trace} op={op} position={delta} onChange={setDelta} locate={locate} />
-    </div>
-    {output.coord && op.supports_provenance && <div id="stepper-cell-provenance">
+  return <div className={styles.stage} data-inspecting={!!output.coord || undefined}>
+    <section className={styles.currentStep}>
+      <h3>{op.display_name}</h3><p>{op.op_type === 'attn.qk_matmul'
+        ? '打分矩阵的每一行对应一个提问的词元。沿这行往右看，分数越高，表示它的查询向量和该列词元的键向量越匹配。'
+        : op.zh_explain}</p>
+      <VectorLesson trace={trace} op={op} cursor={cursor} fullPrecision={fullPrecision} onPrecision={onPrecision} onMove={(axis, value) => {
+        if (cursor[axis] === value) return;
+        setOutput({...initialSelection, slot: output.slot});
+        onMove(axis, value);
+      }} outputIndex={output.slot} onOutputChange={slot => setOutput({...initialSelection, slot})}
+        onInspect={inspectCell} selected={output.coord} closeInspect={() => setOutput({...output, coord: null})}
+        initialVectorOpen={initialVectorOpen}/>
+    </section>
+    {output.coord && <ScalarDrawer close={() => setOutput({...output, coord: null})}>
       <CellProvenance key={JSON.stringify([output.slot, output.coord])} trace={trace} op={op} selection={output} />
-    </div>}
+    </ScalarDrawer>}
+    <details className={styles.advanced} onToggle={event => setAdvanced(event.currentTarget.open)}>
+      <summary>查看公式、参数与完整张量</summary>
+      {advanced && <div className={styles.panes}>
+        <OperatorCore trace={trace} op={op} />
+        <SlotPanel slots={op.inputs} selection={input} onChange={setInput} trace={trace} />
+        <SlotPanel output slots={op.outputs} selection={output} onChange={selectOutput} trace={trace} supportsProvenance={op.supports_provenance} />
+        <DeltaLens trace={trace} op={op} position={delta} onChange={setDelta} locate={locate} />
+      </div>}
+    </details>
   </div>;
 }

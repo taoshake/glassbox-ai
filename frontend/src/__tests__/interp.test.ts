@@ -37,13 +37,13 @@ describe('直接 Logit 归因', () => {
   ];
   it('按执行次序显示嵌入、层内各头及 MLP', () => {
     expect(sortContributions(components, 'layer').map(contributionLabel)).toEqual([
-      'embedding', 'L0.H0', 'L0.H1', 'L0.MLP', 'L1.H1',
+      '词嵌入', '第 1 层 · 注意力头 0', '第 1 层 · 注意力头 1', '第 1 层 · 前馈网络', '第 2 层 · 注意力头 1',
     ]);
   });
   it('按绝对值降序排列有符号贡献，且不改写原始响应', () => {
     const sorted = sortContributions(components, 'magnitude');
     expect(sorted.map(c => c.contribution)).toEqual([-2, 1.5, 1.5, 0.25, 0]);
-    expect(sorted.slice(1, 3).map(contributionLabel)).toEqual(['embedding', 'L1.H1']);
+    expect(sorted.slice(1, 3).map(contributionLabel)).toEqual(['词嵌入', '第 2 层 · 注意力头 1']);
     expect(components[0].name).toBe('mlp');
   });
   it('按符号逐项复算贡献之和，矩阵只计入注意力头', () => {

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TensorRef, Token } from '../types/api';
 import type { AdamWCellResult, BackwardOpRecord, TrainingSessionSummary, TrainingStepMetric } from '../types/extended';
 import { adamwMatrices, formatAdamWTerms } from '../components/backprop/adamw';
@@ -8,6 +8,9 @@ import { orderedBackwardOps, tokenLossRows } from '../components/backprop/backwa
 import { appendTrainingMetric, LiveTrainingPanel, trainingViewFromSummary } from '../components/backprop/LiveTrainingPanel';
 import { normalizeSnapshotSteps, snapshotIndex } from '../components/backprop/snapshotIndex';
 import { planeCoordinate, TensorPlaneViewer } from '../components/backprop/TensorPlaneViewer';
+import { readVectorColumns, VectorValues } from '../components/backprop/VectorValues';
+import { buildTrainingGraph, trainingPath } from '../components/backprop/trainingGraph';
+import { trainingLinks } from '../components/backprop/TrainingLayerNetwork';
 import BackpropWorkbench from '../workbenches/BackpropWorkbench';
 
 function inputMarkup(form: string, name: string) {
@@ -28,6 +31,8 @@ describe('工作台初始训练配置', () => {
     expect(inputMarkup(html, 'total_steps')).toContain('value="120"');
     expect(inputMarkup(html, 'snapshot_interval')).toContain('value="10"');
     expect(inputMarkup(html, 'sample_prompt')).toContain('value="春"');
+    expect(inputMarkup(html, 'snapshot_layer')).toContain('min="1"');
+    expect(inputMarkup(html, 'snapshot_layer')).toContain('value="1"');
   });
 });
 
@@ -37,6 +42,61 @@ function operation(index: number, name: string, input: string | null): BackwardO
     grad_input_tensor_id: input, grad_output_tensor_id: name + ':out', param_grads: [],
   };
 }
+
+describe('训练流程图', () => {
+  it('注意力的词元路径在反传时调转方向，逐词元模块始终只连同一位置', () => {
+    const ops = ['input_ln', 'self_attn', 'post_ln', 'mlp'].map((block, i) => operation(i, block, null));
+    const positions = [4, 5, 6];
+    const forward = trainingLinks(ops, positions, 'forward');
+    const backward = trainingLinks([...ops].reverse(), positions, 'backward');
+    expect(forward.filter(link => link.column === 0)).toHaveLength(6);
+    expect(forward).toContainEqual({column: 0, from: 4, to: 6});
+    expect(forward).not.toContainEqual({column: 0, from: 6, to: 4});
+    expect(backward).toContainEqual({column: 2, from: 6, to: 4});
+    expect(backward).not.toContainEqual({column: 2, from: 4, to: 6});
+    expect(forward.filter(link => link.column > 0).every(link => link.from === link.to)).toBe(true);
+  });
+  it('从梯度分流至两路动量，和旧权重共同决定更新', () => {
+    const graph = buildTrainingGraph();
+    expect(graph.children?.map(node => node.id)).toEqual(['forward', 'loss', 'backward', 'update']);
+    const update = trainingPath(graph, ['update']).at(-1)!;
+    expect(update.edges).toEqual([
+      { source: 'gradient', target: 'first' }, { source: 'gradient', target: 'second' },
+      { source: 'first', target: 'apply' }, { source: 'second', target: 'apply' }, { source: 'old', target: 'apply' },
+    ]);
+    expect(trainingPath(graph, ['update', 'second']).at(-1)?.readout).toEqual({ kind: 'optimizer', field: 'second' });
+    expect(trainingPath(graph, ['update']).at(-1)?.children).toHaveLength(5);
+  });
+
+  it('相同名称的模块按真实层分置，前向及反向按各自记录顺序连接', () => {
+    const embed = { ...operation(4, 'embedding', null), block: 'embed_tokens' };
+    const makeAttention = (index: number, layer: number) => ({
+      ...operation(index, 'layer.' + layer + '.attn', 'in'), block: 'self_attn', layer_idx: layer,
+    });
+    const last = makeAttention(2, 1), first = makeAttention(3, 0);
+    const loss = operation(0, 'loss', 'logits');
+    const result = { backward_ops: [embed, last, first, loss], tensors: {}, total_loss: 5,
+      aux_loss: 0.01 };
+    const graph = buildTrainingGraph(result);
+    const groups = (id: string) => trainingPath(graph, [id]).at(-1)?.children?.map(node => node.id);
+    expect(groups('forward')).toEqual(['embedding', 'layer-0', 'layer-1']);
+    expect(groups('backward')).toEqual(['loss', 'layer-1', 'layer-0', 'embedding']);
+    expect(trainingPath(graph, ['backward', 'layers']).at(-1)?.id).toBe('layer-1');
+    expect(trainingPath(graph, ['forward', 'layer-0', first.op_id]).at(-1)?.readout)
+      .toEqual({ kind: 'module', direction: 'forward', op: first });
+    expect(trainingPath(graph, ['backward', 'layer-1', last.op_id]).at(-1)?.readout)
+      .toEqual({ kind: 'module', direction: 'backward', op: last });
+    expect(trainingPath(graph, ['loss', 'scores']).at(-1)?.readout)
+      .toEqual({ kind: 'module', direction: 'forward', side: 'input', op: loss });
+    expect(trainingPath(graph, ['loss']).at(-1)?.edges).toContainEqual({ source: 'aux', target: 'total' });
+  });
+
+  it('模型及记录更换后回到仍然存在的最近一张图', () => {
+    const graph = buildTrainingGraph();
+    expect(trainingPath(graph, ['backward', 'layer-7', 'absent']).map(node => node.id))
+      .toEqual(['training', 'backward']);
+  });
+});
 
 describe('反向执行磁带', () => {
   it('按反向执行序号从损失走到词嵌入，并保留输入梯度缺失的信息', () => {
@@ -78,6 +138,48 @@ describe('反向执行磁带', () => {
 });
 
 describe('AdamW 单元格', () => {
+  it('同一坐标页逐列读取更新前、梯度、实际变化和更新后的二进制值', async () => {
+    const fields = ['w_old', 'grad', 'delta_w', 'w_new'];
+    const data = [[1, 2], [0.03, -0.02], [-0.01, 0.01], [0.99, 2.01]];
+    const columns = fields.map(label => ({
+      label, tensor: { tensor_id: 'bwd_page:' + label, shape: [10, 18], axis_names: ['row', 'column'] } as TensorRef,
+    }));
+    const fetch = vi.fn((path: string) => {
+      const url = new URL(path, 'http://localhost');
+      const id = decodeURIComponent(url.pathname.split('/')[3]);
+      expect(JSON.parse(url.searchParams.get('fixed_axes')!)).toEqual([7]);
+      expect(url.searchParams.get('col_start')).toBe('16');
+      expect(url.searchParams.get('col_end')).toBe('18');
+      const values = data[columns.findIndex(col => col.tensor.tensor_id === id)];
+      return Promise.resolve(new Response(Float32Array.from(values).buffer, { headers: {
+        'X-Tensor-Id': id, 'X-Tensor-Shape': '10,18', 'X-Slice-Shape': '2', 'X-Slice-Offsets': '16',
+        'X-Tensor-Dtype': 'float32', 'X-Min-Finite': '', 'X-Max-Finite': '',
+      } }));
+    });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const result = await readVectorColumns(columns, [7], 16);
+      expect(result).toEqual(data.map(row => Float32Array.from(row)));
+      expect(fetch).toHaveBeenCalledTimes(4);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('默认打开句中首个词元的真实嵌入行和正确预测目标的词表维度', () => {
+    const tokens = [{ id: 19, display: '春' }, { id: 27, display: '风' }] as Token[];
+    const tensor = { tensor_id: 'b:old', shape: [30, 18], axis_names: ['row', 'column'] } as TensorRef;
+    const embedding = renderToStaticMarkup(createElement(VectorValues, { columns: [{ label: '权重', tensor }], tokens, tokenRows: true }));
+    expect(embedding).toContain('value="19"');
+    const logits = { ...tensor, shape: [1, 2, 30], axis_names: ['batch', 'token', 'feature'] };
+    const projection = renderToStaticMarkup(createElement(VectorValues, {
+      columns: [{ label: '词表分数', tensor: logits }], tokens, tokenIndex: 0, vocabulary: true,
+    }));
+    expect(projection).toContain('定位正确词元「风」');
+    expect(projection).toContain('词表分数的矩阵定位');
+    expect(projection).toContain('查看向量数值');
+    expect(projection).not.toContain('末轴维度');
+    expect(projection).not.toContain('<table');
+  });
+
   it('六个视图依次绑定后端的六个张量', () => {
     expect(adamwMatrices.map(matrix => matrix.field)).toEqual([
       'w_old_tensor_id', 'grad_tensor_id', 'm_tensor_id', 'v_tensor_id', 'delta_w_tensor_id', 'w_new_tensor_id',

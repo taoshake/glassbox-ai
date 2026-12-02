@@ -1,4 +1,5 @@
 from copy import deepcopy
+from contextlib import ExitStack
 from math import cos, pi
 
 import numpy as np
@@ -7,6 +8,7 @@ import torch
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.tracer.backward_tracer import traced_modules
 
 
 @pytest.fixture(params=['cpu'] + (['cuda'] if torch.cuda.is_available() else []))
@@ -34,7 +36,20 @@ def test_backward_adamw(env, apply):
     reference = deepcopy(original).train()
     text = '我爱数学，数学很有趣'
     ids = torch.tensor([state.tokenizer.encode(text)], device=device)
-    output = reference(ids, labels=ids)
+    expected_forward = {}
+
+    def capture(path):
+        def hook(_, args, out):
+            value = out[0] if isinstance(out, tuple) else out
+            # In particular, freeze attention before the caller adds its residual.
+            expected_forward[path] = args[0].detach().clone(), value.detach().clone()
+        return hook
+
+    with ExitStack() as hooks:
+        for path, _, _, module in traced_modules(reference):
+            hooks.enter_context(module.register_forward_hook(capture(path)))
+        output = reference(ids, labels=ids)
+    expected_forward['loss.cross_entropy'] = output.logits, output.loss
     (output.loss + output.aux_loss).backward()
     name = 'model.layers.0.mlp.gate.weight' if apply else 'model.layers.0.mlp.gate_proj.weight'
     expected = dict(reference.named_parameters())[name]
@@ -44,13 +59,31 @@ def test_backward_adamw(env, apply):
     parameter_id = f'{model_id}:param:{name}'
     state.parameters.meta(parameter_id)
     torch.optim.AdamW(reference.parameters(), lr=.001, foreach=False).step()
+    if apply:
+        # Do not read the historical embedding weights before writing the update.
+        before_forward = ok(client.post('/api/traces/forward', json=dict(model_id=model_id, text=text)))
     result = ok(client.post('/api/traces/backward', json=dict(model_id=model_id, text=text, grad_clip=.25, apply_update=apply)))
+    assert state.models.weight_state(model_id) == dict(weight_origin='random', training_steps=int(apply), trained_corpus=None)
     assert result['ce_loss'] == pytest.approx(output.loss.item())
     assert result['aux_loss'] == pytest.approx(output.aux_loss.item())
     assert sum(row['nll_loss'] for row in result['per_token_loss'])/len(result['per_token_loss']) == pytest.approx(output.loss.item())
     assert result['grad_global_norm_after_clip'] <= .25001
     ops = result['backward_ops']
     assert [op['block'] for op in ops[:7]] == ['loss', 'lm_head', 'final_norm', 'mlp', 'post_ln', 'self_attn', 'input_ln']
+    vault = state.get_vault(result['backward_id'])
+    assert ops[0]['forward_input_tensor_id'] == ops[1]['forward_output_tensor_id']
+    assert result['tensors'][ops[-1]['forward_input_tensor_id']]['axis_names'] == ['batch', 'token']
+    assert result['tensors'][ops[0]['forward_input_tensor_id']]['axis_names'] == ['batch', 'token', 'vocab']
+    assert result['tensors'][ops[0]['forward_output_tensor_id']]['axis_names'] == []
+    for op in ops:
+        for slot, expected_tensor in zip(('forward_input_tensor_id', 'forward_output_tensor_id'), expected_forward[op['op_id']]):
+            np.testing.assert_allclose(vault.array(op[slot]), expected_tensor.detach().cpu().numpy(), rtol=1e-6, atol=1e-7)
+    # Real 3D activation is also available via the same browser-facing binary API.
+    attention = next(op for op in ops if op['block'] == 'self_attn')
+    response = client.get('/api/tensors/'+attention['forward_output_tensor_id']+'/slice', params={'fixed_axes': '0'})
+    assert response.status_code == 200
+    np.testing.assert_array_equal(np.frombuffer(response.content, '<f4'),
+                                  vault.array(attention['forward_output_tensor_id']).flatten())
     ref = next(param for op in ops for param in op['param_grads'] if param['param_name'] == name)
     response = client.get('/api/tensors/'+ref['grad_tensor_id']+'/slice')
     assert response.status_code == 200
@@ -69,6 +102,26 @@ def test_backward_adamw(env, apply):
             np.testing.assert_array_equal(weight.detach().cpu().numpy(), recorded)
         assert weight.grad is None
     np.testing.assert_array_equal(state.parameters.array(parameter_id), dict(original.named_parameters())[name].detach().cpu().numpy())
+    if apply:
+        after_forward = ok(client.post('/api/traces/forward', json=dict(model_id=model_id, text=text)))
+        assert after_forward['training_steps'] == 1
+        assert ok(client.get('/api/traces/' + before_forward['trace_id']))['training_steps'] == 0
+        token_id = ids[0, 0].item()
+        embedding_name = 'model.embed_tokens.weight'
+        old_value = old[embedding_name][token_id, 0].item()
+        new_value = original.model.embed_tokens.weight[token_id, 0].item()
+        assert old_value != new_value
+        for trace, snapshot_value in ((before_forward, old_value), (after_forward, new_value)):
+            op = next(item for item in trace['ops'] if item['op_type'] == 'embed_lookup')
+            weight_id = op['params'][0]['tensor_id']
+            response = client.get(f'/api/tensors/{weight_id}/slice', params=dict(
+                row_start=token_id, row_end=token_id + 1, col_start=0, col_end=1))
+            assert response.status_code == 200
+            assert np.frombuffer(response.content, '<f4').item() == snapshot_value
+            page = ok(client.post(f"/api/traces/{trace['trace_id']}/ops/{op['op_id']}/provenance",
+                                  json=dict(output_coord=[0, 0])))
+            assert page['output_value'] == page['reconstructed_sum'] == snapshot_value
+            assert page['numerical_error'] == 0.
 
 
 def test_live_training(env):
@@ -85,6 +138,18 @@ def test_live_training(env):
     result = ok(client.get(path))
     assert [event['loss'] for event in events] == result['losses']
     assert result['status'] == 'completed' and result['steps'] == list(range(1, 41))
+    assert state.models.weight_state(result['model_id']) == dict(weight_origin='random', training_steps=40, trained_corpus='自定义语料')
+    assert ok(client.post(path+'/control', json={'action': 'pause'}))['status'] == 'completed'
+    assert ok(client.post(path+'/control', json={'action': 'stop'}))['status'] == 'completed'
+    assert client.post(path+'/control', json={'action': 'start'}).status_code == 422
+    models = {row['model_id']: row for row in ok(client.get('/api/models'))}
+    assert '自定义语料' in models[result['model_id']]['name']
+    assert models[result['model_id']]['trained_corpus'] == '自定义语料'
+    trained_trace = ok(client.post('/api/traces/forward', json=dict(model_id=result['model_id'], text='春夏秋冬。')))
+    assert trained_trace['training_steps'] == 40 and trained_trace['trained_corpus'] == '自定义语料'
+    first = state.models.load(device=device, vault=state.parameters)
+    second = state.models.load(device=device, vault=state.parameters)
+    assert first['name'] != second['name'] and second['name'].endswith('#2')
     assert result['losses'][-1] < result['losses'][0] * .4
     assert result['lrs'] == pytest.approx([.012*(.1+.45*(1+cos(pi*step/40))) for step in result['steps']])
     assert all(row['tokens_per_sec'] > 0 and row['sample_text'] for row in events)

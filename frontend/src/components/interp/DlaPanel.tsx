@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { extendedApi } from '../../api/extended';
 import type { DLAResult } from '../../types/extended';
-import { EffectMatrix } from './EffectMatrix';
+import { EffectLegend, EffectMatrix } from './EffectMatrix';
 import { contributionLabel, headContributions, signedBars, sortContributions, sumContributions, type ContributionOrder } from './causal';
 import { formatNumber, InterpChart, styles, useExperiment, type PanelProps } from './shared';
 
@@ -55,7 +55,7 @@ function AttributionResult({ response, tokenIndex }: AttributionRun) {
       <InterpChart option={chart} height={Math.max(160, 48 + 24 * Math.min(16, components.length))} label="词嵌入、各注意力头和前馈层对目标 Logit 的正负贡献" />
     </section>
     <section className={styles.section}>
-      <div className={styles.sectionHead}><h3>注意力头贡献矩阵</h3><span>绿色为正，橙色为负</span></div>
+      <div className={styles.sectionHead}><h3>注意力头贡献矩阵</h3><EffectLegend /></div>
       <EffectMatrix rows={heads} label="各层各注意力头的 Logit 贡献" />
     </section>
   </>;

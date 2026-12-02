@@ -1,3 +1,4 @@
+import { AdvancedHeading } from '../components/common/AdvancedHeading';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { AudioLines, ChartNoAxesCombined, Grid2X2, Layers3 } from 'lucide-react';
 import { ActivationPatchingPanel } from '../components/interp/ActivationPatchingPanel';
@@ -37,7 +38,7 @@ export default function InterpWorkbench() {
   }
 
   return <main className={styles.workbench}>
-    <h1>机械可解释性与精度透镜</h1>
+    <AdvancedHeading title="机械可解释性与精度透镜" icon={AudioLines} />
     <div className={styles.tabs} role="tablist" aria-label="可解释性实验">
       {labs.map(({ id, title, english, icon: Icon }, index) =>
         <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`}

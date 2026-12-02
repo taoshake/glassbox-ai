@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import Field
 
-from .common import Contract, RequestBody, TensorStats
+from .common import Contract, RequestBody, TensorStats, WeightState
 
 
 class LoadRequest(RequestBody):
@@ -14,7 +14,7 @@ class LoadRequest(RequestBody):
     name: str | None = None
 
 
-class ModelSummary(Contract):
+class ModelSummary(WeightState):
     model_id: str
     name: str
     device: str

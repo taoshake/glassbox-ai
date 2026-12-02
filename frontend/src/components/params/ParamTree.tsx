@@ -29,7 +29,7 @@ function sectionFor(param: ParameterInfo): [string, number, string] {
     else if (name.includes('.self_attn.')) branch = attention;
     else if (/\.mlp\.(gate\.|experts\.)/.test(name)) branch = moe;
     else if (name.includes('.mlp.')) branch = mlp;
-    return [`第 ${layer} 层 (Layer ${layer})`, layer, branch];
+    return [`第 ${layer + 1} 层`, layer, branch];
   }
   if (name.startsWith('model.embed_tokens.')) return ['词嵌入 (Embedding)', -1, ''];
   if (name.startsWith('model.norm.')) return ['最终归一化 (Final Norm)', Infinity, ''];

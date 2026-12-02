@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { AdvancedHeading } from '../components/common/AdvancedHeading';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowUpRight, Grid2X2, ListPlus, SlidersHorizontal } from 'lucide-react';
 import { api, fetchPlane } from '../api/client';
@@ -39,13 +40,11 @@ function Loading({ message, error, retry }: { message: string; error?: string; r
 
 function ParamUsage({ traceId, paramName }: { traceId: string; paramName: string }) {
   const usage = useRead(useCallback(() => extendedApi.paramUsage(traceId, paramName), [traceId, paramName]));
-  const selectOp = useAppStore(state => state.selectOp);
   const jump = useAppStore(state => state.jumpToWorkbench);
   if (!usage.value) return <Loading message="正在查找使用此权重的算子…" {...usage} />;
   return usage.value.ops.length ? <div className={styles.usage}>
     {usage.value.ops.map(op => <button key={op.op_id} onClick={() => {
-      selectOp(op.op_id);
-      jump('stepper');
+      jump('stepper', op.op_id);
     }}>
       <span>{op.display_name} <small>#{op.op_index}</small><code>{op.op_type}</code></span>
       <ArrowUpRight size={15} aria-label="在单步执行机中打开" />
@@ -65,6 +64,12 @@ export function weightCoordinate(shape: number[], row: number, col: number, step
   return shape.length === 1 ? [col * step] : [row * step, col * step];
 }
 
+export function selectedWeight(coord: number[] | null, step: number, cols: number, data?: Float32Array) {
+  const selected: [number, number] | null = coord && coord.every(index => index % step === 0)
+    ? [(coord.at(-2) ?? 0) / step, coord.at(-1)! / step] : null;
+  return { selected, value: selected ? data?.[selected[0] * cols + selected[1]] : undefined };
+}
+
 function WeightInspector({ param, modelId, onAdd }: {
   param: ParameterInfo; modelId: string; onAdd: (edit: WeightEdit) => void;
 }) {
@@ -79,9 +84,7 @@ function WeightInspector({ param, modelId, onAdd }: {
   const plane = useRead(useCallback((signal: AbortSignal) =>
     fetchPlane(param.tensor_id, param.shape, [], step, signal), [param, step]));
   const meta = useRead(useCallback(() => param.stats ? Promise.resolve(param) : api.meta(param.tensor_id), [param]));
-  const selected: [number, number] | null = coord && coord.every(i => i % step === 0)
-    ? [vector ? 0 : coord[0] / step, coord.at(-1)! / step] : null;
-  const value = selected && plane.value ? plane.value[selected[0] * cols + selected[1]] : undefined;
+  const { selected, value } = selectedWeight(coord, step, cols, plane.value);
   const needsReplacement = value !== undefined && !Number.isFinite(value);
   const editValue = needsReplacement ? (replacement.trim() ? Number(replacement) : undefined) : value;
   function selectCell(point: number[]) {
@@ -96,7 +99,7 @@ function WeightInspector({ param, modelId, onAdd }: {
     data: plane.value, rows, cols, selected, ...labels,
     onCellClick: (row: number, col: number) => selectCell(weightCoordinate(param.shape, row, col, step)),
   };
-  return <div className={styles.inspector}>
+  return <div><div className={styles.inspector}>
     <div className={styles.stack}>
       <section className="panel">
         <div className={styles.sectionHeading}><h3>权重切片 <small>Float32</small></h3>
@@ -112,17 +115,6 @@ function WeightInspector({ param, modelId, onAdd }: {
       </section>
       {matrix ? <>
         <MatrixHeatmapGL {...matrix} />
-        <section className={`panel ${styles.selection}`}>
-          <div><h3>选中单元格</h3>
-            {coord && value !== undefined ? <><code>[{coord.join(', ')}]</code> <strong>{exactScalar(value)}</strong></>
-              : <span className={styles.muted}>点击热力图或数值表中的权重。</span>}
-          </div>
-          {needsReplacement && <label>替换为有限值 <input type="number" step="any" value={replacement}
-            onChange={event => setReplacement(event.target.value)} /></label>}
-          <button className="primary" disabled={!coord || !Number.isFinite(editValue)} onClick={() => {
-            if (coord && editValue !== undefined && Number.isFinite(editValue)) onAdd({ param_name: param.param_name, coord, mode: 'set', value: editValue });
-          }}><ListPlus size={16} /> 加入手术台编辑清单</button>
-        </section>
         <VirtualTensorGrid {...matrix} step={step} />
       </> : <div className="panel"><Loading message="正在读取权重切片…" {...plane} /></div>}
     </div>
@@ -135,7 +127,15 @@ function WeightInspector({ param, modelId, onAdd }: {
         if (point.some(i => i % step !== 0)) setStep(1);
         selectCell(point);
       }} /> : <div className="panel"><Loading message="正在计算全张量统计…" {...meta} /></div>}
-    </aside>
+    </aside></div>
+    {coord && value !== undefined && <section className={`panel ${styles.selection}`} aria-label="选中权重的操作">
+      <div><h3>选中的权重</h3><code>[{coord.join(', ')}]</code> <strong>{exactScalar(value)}</strong></div>
+      {needsReplacement && <label>替换为有限值 <input type="number" step="any" value={replacement}
+        onChange={event => setReplacement(event.target.value)} /></label>}
+      <button className="primary" disabled={!Number.isFinite(editValue)} onClick={() => {
+        if (editValue !== undefined && Number.isFinite(editValue)) onAdd({ param_name: param.param_name, coord, mode: 'set', value: editValue });
+      }}><ListPlus size={16} /> 加入手术台编辑清单</button>
+    </section>}
   </div>;
 }
 
@@ -152,6 +152,7 @@ function Atlas({ model }: { model: ModelSummary }) {
   const [tab, setTab] = useState<typeof tabs[number]['id']>('matrix');
   const [visitedSurgery, setVisitedSurgery] = useState(false);
   const [edits, setEdits] = useState<WeightEdit[]>([]);
+  const [added, setAdded] = useState<WeightEdit | null>(null);
   const selected = selectedName === null ? params.value?.[0] : params.value?.find(p => p.param_name === selectedName);
   useEffect(() => {
     const state = useAppStore.getState();
@@ -163,12 +164,12 @@ function Atlas({ model }: { model: ModelSummary }) {
     setVisitedSurgery(true);
     setTab('surgery');
   }
-  if (!params.value) return <main className="workspace"><h1>参数解剖与手术台</h1>
+  if (!params.value) return <main className="workspace"><AdvancedHeading title="参数解剖与手术台" icon={SlidersHorizontal} />
     <section className="panel"><Loading message="正在读取模型的参数目录…" {...params} /></section></main>;
   return <div className="workbench">
     <ParamTree parameters={params.value} selectedName={selected?.param_name ?? null} onSelect={select} />
     <main className={`workspace ${styles.workspace}`}>
-      <div className={styles.heading}><h1>参数解剖与手术台</h1><span>{model.name}</span></div>
+      <AdvancedHeading title="参数解剖与手术台" icon={SlidersHorizontal}>{model.name}</AdvancedHeading>
       <div className={styles.tabs} role="group" aria-label="参数分析视图">
         {tabs.map(({ id, title, icon: Icon }) => <button key={id} aria-pressed={id === tab}
           onClick={() => id === 'surgery' ? openSurgery() : setTab(id)}><Icon size={16} /> {title}</button>)}
@@ -181,12 +182,13 @@ function Atlas({ model }: { model: ModelSummary }) {
         {tab === 'matrix'
           ? <WeightInspector key={selected.tensor_id} param={selected} modelId={model.model_id} onAdd={edit => {
             setEdits(current => [...current, edit]);
+            setAdded(edit);
             openSurgery();
           }} />
           : <SvdAndNeighborsPanel modelId={model.model_id} parameter={selected} />}
       </> : <p className="panel">请在目录中选择当前模型的参数。</p>)}
       {visitedSurgery && <div hidden={tab !== 'surgery'}>
-        <SurgeryStudioPanel model={model} parameters={params.value} weightEdits={edits} onWeightEditsChange={setEdits} />
+        <SurgeryStudioPanel model={model} parameters={params.value} weightEdits={edits} added={added} onWeightEditsChange={next => { setAdded(null); setEdits(next); }} />
       </div>}
     </main>
   </div>;
@@ -196,7 +198,7 @@ export default function ParamsWorkbench() {
   const model = useAppStore(state => state.models.find(item => item.model_id === state.activeModelId));
   const jump = useAppStore(state => state.jumpToWorkbench);
   return model ? <Atlas key={model.model_id} model={model} />
-    : <main className="workspace"><h1>参数解剖与手术台</h1><div className="panel">
+    : <main className="workspace"><AdvancedHeading title="参数解剖与手术台" icon={SlidersHorizontal} /><div className="panel">
       <p>请先加载模型以查看参数。</p><button onClick={() => jump('models')}>打开模型中心</button>
     </div></main>;
 }

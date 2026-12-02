@@ -20,7 +20,13 @@ class TrainingSession:
         if config.custom_text is None and config.corpus_id not in CORPORA:
             raise ValueError('找不到指定的训练语料')
         text = config.custom_text or CORPORA[config.corpus_id][1]
-        self.model_id = config.model_id or state.models.load(config.preset, device=config.device, vault=state.parameters)['model_id']
+        self.corpus_label = '自定义语料' if config.custom_text is not None else CORPORA[config.corpus_id][0]
+        self.model_id = config.model_id or state.models.load(
+            config.preset,
+            device=config.device,
+            name=f'{config.preset} · 训练（{self.corpus_label}）',
+            vault=state.parameters,
+        )['model_id']
         self.model = state.models.get(self.model_id)
         if config.snapshot_layer >= len(self.model.model.layers) or config.seq_len+1 > self.model.config.max_position_embeddings:
             raise ValueError('快照层或训练序列长度越界')
@@ -88,7 +94,9 @@ class TrainingSession:
                 loss = output.loss + output.aux_loss
                 loss.backward()
                 norm = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip, error_if_nonfinite=True).item()
+                self.state.parameters.freeze_parameter_snapshots(f'{self.model_id}:')
                 self.optimizer.step()
+                self.state.models.record_update(self.model_id, corpus_name=self.corpus_label)
                 self.state.parameters.invalidate_parameters(f'{self.model_id}:')
                 model.eval()
                 with torch.no_grad():
@@ -139,6 +147,8 @@ class TrainingSession:
 
     def control(self, action):
         with self.lock:
+            if action in {'pause', 'stop'} and self.status in {'completed', 'stopped'}:
+                return self.summary()
             if self.status in {'completed', 'stopped', 'failed'}:
                 raise ValueError('会话已经结束')
             self.generation += 1

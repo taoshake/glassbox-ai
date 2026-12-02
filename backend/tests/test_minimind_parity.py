@@ -191,6 +191,7 @@ def test_checkpoint_loading_and_tied_parameter_views():
                                   checkpoint_path=tmp.name)["model_id"]
         with pytest.raises(ValueError):
             registry.load(config_overrides={**config, "hidden_size": 64}, device="cpu", checkpoint_path=tmp.name)
+    assert registry.weight_state(second_id) == dict(weight_origin='checkpoint', training_steps=0, trained_corpus=None)
     for name, tensor in registry.get(second_id).state_dict().items():
         assert torch.equal(tensor, original[name])
     vault = TensorVault()

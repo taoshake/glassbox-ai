@@ -1,21 +1,22 @@
-import { Html, Line } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { Line } from '@react-three/drei';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Color, InstancedMesh, Object3D } from 'three';
 import type { OpRecord, TraceSummary } from '../../types/api';
 import { exactScalar } from '../common/ScalarFormat';
 import { describeSweep, type SweepDescription } from './sweepMath';
 import { readSweep, type SweepPlane as Plane, type SweepPlanes } from './sweepPlanes';
+import type { SceneLabel } from './SceneLabels';
 import styles from './MatMulSweep.module.css';
 
 export { pickSweepOp } from './sweepMath';
 
 type Point = [number, number, number];
 type Face = 'left' | 'right' | 'output';
+type RenderScene = (content: ReactNode, labels: SceneLabel[]) => ReactNode;
 
 const extent = 4.2;
 const wall = -2.35;
-const colors = { left: '#7ef4e4', right: '#ffd18b', output: '#ebffff' };
+const colors = { left: '#7251c9', right: '#b76b20', output: '#a03f61' };
 
 function cellPosition(face: Face, plane: Plane, row: number, col: number): Point {
   const alongRow = ((row + 0.5) / plane.rows - 0.5) * extent;
@@ -61,19 +62,6 @@ function MatrixFace({ face, plane }: { face: Face; plane: Plane }) {
   );
 }
 
-function MatrixLabel({ position, children }: { position: Point; children: ReactNode }) {
-  return <Html position={position} center zIndexRange={[2, 1]} style={{ pointerEvents: 'none' }}>
-    <span className={styles.label}>{children}</span>
-  </Html>;
-}
-
-function ScreenReadout({ children }: { children: ReactNode }) {
-  return <Html fullscreen calculatePosition={(_obj, _camera, size) => [size.width / 2, size.height / 2]} zIndexRange={[4, 4]}
-    style={{ pointerEvents: 'none', display: 'flex', alignItems: 'flex-end' }}>
-    <div className={styles.readout}>{children}</div>
-  </Html>;
-}
-
 function Beams({ left, right, output, join }: { left: Point; right: Point; output: Point; join: Point }) {
   return <>
     <Line points={[left, join, output]} color={colors.left} lineWidth={7} transparent opacity={0.15} depthWrite={false} />
@@ -88,22 +76,19 @@ function Beams({ left, right, output, join }: { left: Point; right: Point; outpu
   </>;
 }
 
-function SweepAnimation({ planes, spec, head, selectHead }: {
+function SweepAnimation({ planes, spec, head, selectHead, renderScene }: {
   planes: SweepPlanes; spec: SweepDescription; head: number; selectHead: (head: number) => void;
+  renderScene: RenderScene;
 }) {
   const [tick, setTick] = useState(0);
   const [paused, setPaused] = useState(false);
-  const elapsed = useRef(0);
   const { left, right, output } = planes;
   const period = output.rows * output.cols * left.cols;
-  useFrame((_state, delta) => {
+  useEffect(() => {
     if (paused) return;
-    elapsed.current += delta;
-    if (elapsed.current >= 0.32) {
-      elapsed.current = 0;
-      setTick(previous => (previous + 1) % period);
-    }
-  });
+    const timer = window.setInterval(() => setTick(previous => (previous + 1) % period), 320);
+    return () => window.clearInterval(timer);
+  }, [paused, period]);
   const k = tick % left.cols, cell = Math.floor(tick / left.cols);
   const i = Math.floor(cell / output.cols), j = cell % output.cols;
   const a = cellPosition('left', left, i, k), b = cellPosition('right', right, k, j);
@@ -113,17 +98,21 @@ function SweepAnimation({ planes, spec, head, selectHead }: {
   const prefix = spec.output.shape.length === 3 ? [head] : [];
   const readout = (label: string, plane: Plane, r: number, c: number) =>
     `${label}[${[...prefix, r * plane.rowStep, c * plane.colStep].join(', ')}] = ${exactScalar(plane.values[r * plane.cols + c])}`;
-  return <>
+  const labels: SceneLabel[] = [
+    {id: 'left', position: [wall, 2.45, 0], text: `输入 ${leftName} · ${spec.m} × ${spec.k}`},
+    {id: 'right', position: [0.5, 2.45, wall], text: `${spec.right.role === 'parameter' ? '权重' : '输入'} ${rightName} · ${spec.k} × ${spec.n}`},
+    {id: 'out', position: [1, wall, 2.6], text: `输出 ${outputName} · ${spec.m} × ${spec.n}`},
+  ];
+  const scene = <>
     <MatrixFace face="left" plane={left} />
     <MatrixFace face="right" plane={right} />
     <MatrixFace face="output" plane={output} />
-    <MatrixLabel position={[wall, 2.45, 0]}>输入 {leftName} · {spec.m} × {spec.k}</MatrixLabel>
-    <MatrixLabel position={[0.5, 2.45, wall]}>{spec.right.role === 'parameter' ? '权重' : '输入'} {rightName} · {spec.k} × {spec.n}</MatrixLabel>
-    <MatrixLabel position={[1, wall, 2.6]}>输出 {outputName} · {spec.m} × {spec.n}</MatrixLabel>
     <Line points={[[wall + 0.08, -extent / 2, a[2]], [wall + 0.08, extent / 2, a[2]]]} color={colors.left} lineWidth={2} transparent opacity={0.65} />
     <Line points={[[b[0], -extent / 2, wall + 0.08], [b[0], extent / 2, wall + 0.08]]} color={colors.right} lineWidth={2} transparent opacity={0.65} />
     <Beams left={a} right={b} output={y} join={join} />
-    <ScreenReadout>
+  </>;
+  return <>{renderScene(scene, labels)}
+    <div className={styles.readout}>
       <div className={styles.tools}>
         <strong>单元格读数</strong>
         <button type="button" onClick={() => setPaused(!paused)}>{paused ? '继续扫掠' : '暂停扫掠'}</button>
@@ -134,11 +123,13 @@ function SweepAnimation({ planes, spec, head, selectHead }: {
       <code>{readout(rightName, right, k, j)}</code>
       <code>{readout(outputName, output, i, j)}</code>
       <small>行、内积、列的取样步长 · {left.rowStep} / {left.colStep} / {output.colStep}</small>
-    </ScreenReadout>
+    </div>
   </>;
 }
 
-function SweepSlice({ spec, head, selectHead }: { spec: SweepDescription; head: number; selectHead: (head: number) => void }) {
+function SweepSlice({ spec, head, selectHead, renderScene }: {
+  spec: SweepDescription; head: number; selectHead: (head: number) => void; renderScene: RenderScene;
+}) {
   const [planes, setPlanes] = useState<SweepPlanes | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -151,15 +142,15 @@ function SweepSlice({ spec, head, selectHead }: { spec: SweepDescription; head: 
     });
     return () => controller.abort();
   }, [spec, head, attempt]);
-  if (error) return <ScreenReadout><span role="alert">{error}</span> <button onClick={() => { setError(''); setAttempt(attempt + 1); }}>重试读取</button></ScreenReadout>;
-  if (!planes) return <ScreenReadout><span role="status">正在读取矩阵切片…</span></ScreenReadout>;
-  return <SweepAnimation spec={spec} planes={planes} head={head} selectHead={selectHead} />;
+  if (error) return <div className={styles.readout}><span role="alert">{error}</span> <button onClick={() => { setError(''); setAttempt(attempt + 1); }}>重试读取</button></div>;
+  if (!planes) return <p role="status" className={styles.readout}>正在读取矩阵切片…</p>;
+  return <SweepAnimation spec={spec} planes={planes} head={head} selectHead={selectHead} renderScene={renderScene} />;
 }
 
-export function MatMulSweep({ trace, op }: { trace: TraceSummary; op: OpRecord }) {
+export function MatMulSweep({ trace, op, renderScene }: { trace: TraceSummary; op: OpRecord; renderScene: RenderScene }) {
   const spec = useMemo(() => describeSweep(trace, op), [trace, op]);
   const [selectedHead, selectHead] = useState(0);
-  if (!spec) return <ScreenReadout>当前算子缺少矩阵乘法所需的张量。</ScreenReadout>;
+  if (!spec) return <p className={styles.readout}>当前算子缺少矩阵乘法所需的张量。</p>;
   const head = Math.min(selectedHead, spec.heads - 1);
-  return <SweepSlice key={`${trace.trace_id}/${op.op_id}/${head}`} spec={spec} head={head} selectHead={selectHead} />;
+  return <SweepSlice key={`${trace.trace_id}/${op.op_id}/${head}`} spec={spec} head={head} selectHead={selectHead} renderScene={renderScene} />;
 }

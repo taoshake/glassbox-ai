@@ -16,19 +16,19 @@ function RotationClock({ result }: { result: RoPEResult }) {
   const turn = angle % (Math.PI * 2);
   const arcPos = (radians: number) => [104 + 29 * Math.cos(radians), 104 - 29 * Math.sin(radians)].join(' ');
   return <svg viewBox="0 0 208 208" role="img" aria-label="同一比例尺上的旋转前后向量和旋转角弧">
-    <defs>{[['before', '#94bfff'], ['after', '#7de5c2']].map(([name, color]) =>
+    <defs>{[['before', '#3669a5'], ['after', '#8a448c']].map(([name, color]) =>
       <marker key={name} id={id + name} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
         <path d="M0 0 L8 4 L0 8 z" fill={color} />
       </marker>)}</defs>
-    {[30, 60, 90].map(r => <circle key={r} cx="104" cy="104" r={r} fill="none" stroke="#314554" />)}
-    <path d="M7 104 H201 M104 7 V201" stroke="#718392" />
-    <g fill="#c0cfda" fontSize="10"><text x="196" y="119">a</text><text x="111" y="12">b</text></g>
+    {[30, 60, 90].map(r => <circle key={r} cx="104" cy="104" r={r} fill="none" stroke="#c9c7da" />)}
+    <path d="M7 104 H201 M104 7 V201" stroke="#77798d" />
+    <g fill="#56586d" fontSize="10"><text x="196" y="119">a</text><text x="111" y="12">b</text></g>
     {radius > 0 && turn !== 0 && <path
       d={`M${arcPos(start)} A29 29 0 ${Math.abs(turn) > Math.PI ? 1 : 0} ${turn > 0 ? 0 : 1} ${arcPos(start + turn)}`}
-      fill="none" stroke="#e9b974" strokeWidth="2" />}
-    <line x1="104" y1="104" x2={104 + x_a * scale} y2={104 - x_b * scale} stroke="#94bfff"
+      fill="none" stroke="#af612b" strokeWidth="2" />}
+    <line x1="104" y1="104" x2={104 + x_a * scale} y2={104 - x_b * scale} stroke="#3669a5"
       strokeWidth="3.5" markerEnd={`url(#${id}before)`} />
-    <line x1="104" y1="104" x2={104 + out_a * scale} y2={104 - out_b * scale} stroke="#7de5c2"
+    <line x1="104" y1="104" x2={104 + out_a * scale} y2={104 - out_b * scale} stroke="#8a448c"
       strokeWidth="2" strokeDasharray="5 2" markerEnd={`url(#${id}after)`} />
     <circle cx="104" cy="104" r="2.5" fill="white" />
   </svg>;

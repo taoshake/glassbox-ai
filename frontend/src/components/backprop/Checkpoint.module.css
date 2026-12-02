@@ -18,7 +18,7 @@
 }
 
 .heading span, .note, .waiting {
-  color: #a4b7c6;
+  color: var(--muted);
 }
 
 .heading span, .selector {

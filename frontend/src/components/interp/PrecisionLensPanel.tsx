@@ -36,7 +36,7 @@ function LayerCurves({ result }: { result: PrecisionCompareResult }) {
       tooltip: { trigger: 'axis', confine: true },
       legend: { top: 0 },
       grid: { left: 8, right: 18, top: 40, bottom: 12, containLabel: true },
-      xAxis: { type: 'category', data: layers.map(index => 'L' + index), boundaryGap: false },
+      xAxis: { type: 'category', data: layers.map(index => `第 ${index + 1} 层`), boundaryGap: false },
       yAxis: { type: 'value', scale: metric === 'snr_db' },
       series: entries.map(([mode, measurement]) => {
         const readings = new Map(measurement.layers.map(layer => [layer.layer_idx, layer[metric]]));
@@ -49,7 +49,7 @@ function LayerCurves({ result }: { result: PrecisionCompareResult }) {
   }, [result, metric]);
   const specialReadings = metric === 'snr_db' ? Object.entries(result.results).flatMap(([mode, measurement]) =>
     measurement.layers.filter(layer => layer.snr_db === null).map(layer =>
-      mode.toUpperCase() + ' · L' + layer.layer_idx + ' ' + formatPrecisionError(layer.snr_db, layer.snr_special)),
+      mode.toUpperCase() + ` · 第 ${layer.layer_idx + 1} 层 ` + formatPrecisionError(layer.snr_db, layer.snr_special)),
   ) : [];
   return <section className={styles.section}>
     <div className={styles.sectionHead}>

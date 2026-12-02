@@ -43,7 +43,7 @@ function groupFor(op: OpRecord, level: GraphLevel, scope: LayerScope) {
     return { id: op.op_id, title: op.display_name, category: op.category };
   }
   if (layer !== null && level !== 'block') {
-    return { id: `layer:${layer}`, title: `第 ${layer} 层 (Transformer)`, category: 'transformer' };
+    return { id: `layer:${layer}`, title: `第 ${layer + 1} 层 (Transformer)`, category: 'transformer' };
   }
   const [title, category] = modules[op.block] ?? [op.display_name, op.category];
   const id = layer === null ? `stage:${op.block}` : `layer:${layer}:${op.block}`;

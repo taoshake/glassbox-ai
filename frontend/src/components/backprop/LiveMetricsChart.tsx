@@ -14,7 +14,7 @@ function MetricCurve({ label, color, steps, values }: {
     grid: { top: 12, right: 12, bottom: 32, left: 8, containLabel: true },
     tooltip: { trigger: 'axis', confine: true, renderMode: 'richText' },
     xAxis: { type: 'category', data: steps, boundaryGap: false, name: '训练步', nameLocation: 'middle', nameGap: 22 },
-    yAxis: { type: 'value', scale: true, splitNumber: 4, splitLine: { lineStyle: { color: '#283846' } } },
+    yAxis: { type: 'value', scale: true, splitNumber: 4, splitLine: { lineStyle: { color: '#e8e5f0', type: 'dashed' } } },
     series: [{ name: label, type: 'line', data: values, showSymbol: steps.length < 32, symbolSize: 4, itemStyle: { color } }],
   }), [label, color, steps, values]);
   const last = values.at(-1);
@@ -37,9 +37,9 @@ export function LiveMetricsChart({ session }: { session: Metrics }) {
         </span>}
       </div>
       {session.steps.length ? <div className={styles.curves}>
-        <MetricCurve label="训练损失 (Loss)" color="#79e3c8" steps={session.steps} values={session.losses} />
-        <MetricCurve label="余弦退火学习率 (LR)" color="#a6bfff" steps={session.steps} values={session.lrs} />
-        <MetricCurve label="梯度范数 (Grad Norm)" color="#f3bb80" steps={session.steps} values={session.grad_norms} />
+        <MetricCurve label="训练损失 (Loss)" color="#5547b9" steps={session.steps} values={session.losses} />
+        <MetricCurve label="余弦退火学习率 (LR)" color="#2865ac" steps={session.steps} values={session.lrs} />
+        <MetricCurve label="梯度范数 (Grad Norm)" color="#aa4b31" steps={session.steps} values={session.grad_norms} />
       </div> : <p className={styles.muted}>完成第一步训练后显示实测曲线与吞吐率。</p>}
     </section>
     <section className="panel">

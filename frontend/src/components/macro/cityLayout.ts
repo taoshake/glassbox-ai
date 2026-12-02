@@ -114,7 +114,7 @@ export function buildCityLayout(trace: Trace) {
       back = Math.max(back, base + z + size[2] / 2 + 0.6);
     }
     const depth = back - cursor;
-    decks.push({ layer, label: layer === null ? stageNames[stage] ?? stage : `第 ${layer} 层`,
+    decks.push({ layer, label: layer === null ? stageNames[stage] ?? stage : `第 ${layer + 1} 层`,
       z: cursor + depth / 2, width, depth });
     cursor = back + 1.6;
   }

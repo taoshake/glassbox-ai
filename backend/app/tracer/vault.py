@@ -1,8 +1,9 @@
 """Float32 trace snapshots, shared parameter views and finite-only statistics."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 from threading import RLock
+from weakref import ref
 
 import numpy as np
 import torch
@@ -94,6 +95,19 @@ class _Storage:
     tensor: torch.Tensor | None = None
     array: np.ndarray | None = None
     stats: dict | None = None
+    snapshot: ref | None = None
+    lock: RLock = field(default_factory=RLock)
+
+    def materialize(self):
+        with self.lock:
+            if self.array is None:
+                array = _array(self.tensor)
+                # CPU numpy views would change during the next optimizer step.
+                if self.tensor.device.type == "cpu":
+                    array = array.copy()
+                array.flags.writeable = False
+                self.array = array
+            return self.array
 
 
 @dataclass
@@ -147,15 +161,43 @@ class TensorVault:
                     entry.storage.array = None
                     entry.storage.stats = None
 
+    def _parameter_snapshot(self, tensor_id):
+        with self._lock:
+            if tensor_id not in self._entries:
+                return self.parent._parameter_snapshot(tensor_id)
+            entry = self._entries[tensor_id]
+            live = entry.storage
+            snapshot = live.snapshot() if live.snapshot else None
+            if snapshot is None:
+                snapshot = _Storage(tensor=live.tensor, array=live.array, stats=live.stats)
+                live.snapshot = ref(snapshot)
+            return entry.ref, snapshot
+
+    def bind_parameter_snapshot(self, tensor_id, snapshot_id):
+        if tensor_id == snapshot_id:
+            return tensor_id  # An edited model already owns trace-local weights.
+        metadata, snapshot = self._parameter_snapshot(tensor_id)
+        with self._lock:
+            self._entries[snapshot_id] = _Entry({**metadata, "tensor_id": snapshot_id}, snapshot)
+        return snapshot_id
+
+    def freeze_parameter_snapshots(self, prefix):
+        """Detach weights used by retained traces before the live model is updated."""
+        with self._lock:
+            for tensor_id, entry in self._entries.items():
+                live = entry.storage
+                if tensor_id.startswith(prefix) and live.snapshot is not None:
+                    snapshot = live.snapshot()
+                    if snapshot is not None:
+                        snapshot.materialize()
+                        snapshot.tensor = None
+                    live.snapshot = None
+
     def array(self, tensor_id):
         with self._lock:
             if tensor_id not in self._entries and self.parent is not None:
                 return self.parent.array(tensor_id)
-            storage = self._entries[tensor_id].storage
-            if storage.array is None:
-                storage.array = _array(storage.tensor)
-                storage.array.flags.writeable = False
-            return storage.array
+            return self._entries[tensor_id].storage.materialize()
 
     def meta(self, tensor_id, include_stats=True):
         with self._lock:

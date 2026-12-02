@@ -1,0 +1,56 @@
+.card { min-width: 0; padding: 13px clamp(12px, 1.7vw, 22px); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.top, .controls, .pager, .controls label, .top button, .pager button, .stepInfo button {
+  display: flex; align-items: center; gap: 6px;
+}
+.top { justify-content: space-between; gap: 8px; margin: 6px 0 4px; }
+.top h2 { margin: 0; font-size: clamp(17px, 1.5vw, 21px); }
+.top button, .stepInfo button { font-size: 12px; }
+.intro, .legend, .stepInfo p { color: var(--muted); font-size: 13px; }
+.intro { margin: 0 0 11px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: clamp(12px, 1.8vw, 23px); }
+.diagram { min-width: 0; }
+.controls { flex-wrap: wrap; justify-content: space-between; min-height: 31px; margin-bottom: 8px; }
+.controls label, .controls input, .controls select { font-size: 12px; }
+.controls input { width: 5.2em; }
+.controls select, .controls input { padding: 3px 5px; }
+.pager button { padding: 4px; }
+.plot {
+  --word-space: clamp(40px, 4.25vw, 66px);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fbfaff;
+}
+.plotHead, .row { display: grid; grid-template-columns: var(--word-space) repeat(5, minmax(0, 1fr)); align-items: center; }
+.plotHead { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.plotHead > * { text-align: center; color: var(--muted); font-size: 11px; font-weight: 500; }
+.plotHead strong[data-active=true] { color: var(--accent); font-weight: 700; }
+.plotBody { position: relative; }
+.wires { position: absolute; top: 0; left: var(--word-space); width: calc(100% - var(--word-space)); height: 100%; pointer-events: none; overflow: visible; }
+.wires path { fill: none; vector-effect: non-scaling-stroke; }
+.line { stroke: #c1c3db; stroke-width: 1.15; }
+.activeLine { stroke: #7163bf; stroke-width: 1.8; }
+.skip { stroke: #ac643f; stroke-width: 1.35; stroke-dasharray: 4 3; }
+.row { position: relative; }
+.word { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; padding-left: 4px; color: var(--muted); font-size: 12px; }
+.word small { margin-right: 2px; font: 10px/1.5 var(--mono); color: #69677e; }
+.word[data-active=true] { color: var(--accent); font-weight: 650; }
+.row button, .row button[aria-pressed=true] {
+  display: grid; place-items: center; justify-self: center;
+  width: min(100%, 35px); height: 32px; padding: 0; border: 0; background: transparent;
+}
+.row button i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #77718f; background: #efedf8; }
+.row button[data-stage=head] i { border-color: #517ba6; background: #dae8fa; }
+.row button[data-stage=feed] i { border-color: #9b729b; background: #f0e4f4; }
+.row button[data-stage=output] i, .row button[data-stage=mixed] i { border-color: #ad754a; background: #f8e9d8; }
+.row button[aria-pressed=true] i { border: 2px solid white; background: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.row button:hover i { outline: 2px solid #b0a7dd; outline-offset: 2px; }
+.loadState { z-index: 2; position: absolute; right: 4px; bottom: 3px; padding: 2px 4px; color: var(--muted); background: var(--panel); font-size: 11px; }
+.legend { margin: 7px 0 3px; font-size: 12px; }
+.keyLine, .keySkip { display: inline-block; width: 17px; margin-right: 4px; vertical-align: middle; border-top: 2px solid #7163bf; }
+.keySkip { border-top: 2px dashed #ac643f; }
+.stepInfo { margin-top: 7px; }
+.stepInfo p { margin: 0 0 5px; }
+.stepInfo button { padding: 2px 0; border: 0; color: var(--accent); background: transparent; }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}

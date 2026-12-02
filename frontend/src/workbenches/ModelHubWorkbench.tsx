@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { AdvancedHeading } from '../components/common/AdvancedHeading';
 import { useState } from 'react';
 import { Boxes, Database, Play, SlidersHorizontal } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
@@ -204,17 +205,21 @@ const breakdownNames: Record<string, string> = {
   router: '专家路由', feed_forward: '前馈网络', lm_head: '输出层',
 };
 
-function ModelInstance({ model, active, tracing, loading }: {
-  model: ModelSummary; active: boolean; tracing: boolean; loading: boolean;
+function ModelInstance({ model, instance, active, tracing, loading }: {
+  model: ModelSummary; instance: number; active: boolean; tracing: boolean; loading: boolean;
 }) {
   const setModel = useAppStore(state => state.setModel);
   const runForwardTrace = useAppStore(state => state.runForwardTrace);
   const entries = Object.entries(model.param_count_breakdown);
+  const status = (model.training_steps ?? 0) > 0
+    ? `✓ 已训练 ${model.training_steps} 步${model.trained_corpus ? ` · ${model.trained_corpus}` : ''}`
+    : model.weight_origin === 'checkpoint' ? '已载入权重文件'
+    : model.weight_origin === 'random' ? '未训练 · 随机权重' : '权重来源未知';
   return <article className={styles.instance} data-active={active}>
     <div className={styles.instanceTitle}>
-      <h3>{model.name}</h3>{active && <span>当前激活</span>}
+      <span className={styles.badge} title={model.model_id}>#{instance}</span><h3 title={model.model_id}>{model.name}</h3>{active && <span>当前激活</span>}
     </div>
-    <code className={styles.identifier}>{model.model_id}</code>
+    <span className={styles.badge}>{status}</span>
     <dl className={styles.metrics}>
       <div><dt>设备</dt><dd>{model.device.toUpperCase()}</dd></div>
       <div><dt>总参数</dt><dd>{count.format(model.total_params)}</dd></div>
@@ -256,13 +261,13 @@ export default function ModelHubWorkbench() {
   }
 
   return <main className={styles.hub}>
-    <h1>模型与权重中心 <small>Model Hub</small></h1>
+    <AdvancedHeading title="模型与权重中心" icon={Boxes} />
     <PresetMatrix presets={presets} pending={pending} onLoad={load} />
     <div className={styles.columns}>
       {presets.length > 0 && <ArchitectureBuilder presets={presets} pending={pending} onLoad={load} />}
       <section className={`panel ${styles.panel}`}>
         <h2><Database size={18} aria-hidden="true" /> 已加载模型 <small>{models.length} 个实例</small></h2>
-        <div className={styles.instances}>{models.map(model => <ModelInstance key={model.model_id} model={model}
+        <div className={styles.instances}>{models.map((model, index) => <ModelInstance instance={index + 1} key={model.model_id} model={model}
           active={model.model_id === active} tracing={tracing} loading={pending !== null} />)}</div>
         {!models.length && <p className={styles.note}>加载预设或创建自定义模型后，可在这里切换实例并运行追踪。</p>}
       </section>

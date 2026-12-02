@@ -1,0 +1,44 @@
+.section { display: grid; gap: 8px; min-width: 0; }
+.heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.heading h2, .legend { margin: 0; }
+.heading h2:focus { outline: none; }
+.heading span, .legend { color: var(--muted); font-size: 12px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.03fr) minmax(0, 1fr); align-items: start; gap: 12px; }
+.network, .readout { min-width: 0; }
+.network {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.caption, .paging, .moduleLink { display: flex; align-items: center; gap: 6px; }
+.caption { flex-wrap: wrap; justify-content: space-between; margin-bottom: 10px; }
+.paging { color: var(--muted); font: 11px var(--mono); }
+.paging button { display: grid; place-items: center; padding: 3px; }
+.chart { display: grid; grid-template-columns: clamp(62px, 14%, 94px) minmax(0, 1fr); align-items: end; }
+.axis { color: var(--muted); font-size: 11px; }
+.columns, .plot, .words { display: grid; align-items: center; }
+.columns span { color: #54536a; line-height: 1.3; text-align: center; font-size: 12px; padding: 2px; }
+.words span { height: 32px; font-size: 12px; line-height: 32px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.words { grid-column: 1; grid-row: 2; grid-auto-rows: 32px; }
+.locator {
+  display: grid; align-content: center; justify-items: start;
+  width: calc(100% - 3px); height: 30px; padding: 1px 4px;
+  border: 1px solid #cbbfe9; border-radius: 5px;
+  color: #443480; background: #f1edfc; text-align: left;
+}
+.locator b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.15; }
+.locator small { color: #503a92; font-size: 10px; line-height: 1.2; text-decoration: underline; text-underline-offset: 2px; }
+.plot { grid-column: 2; grid-row: 2; align-self: stretch; position: relative; grid-auto-rows: 32px; background: #f8f7fc; border-radius: 7px; }
+.links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.skips { fill: none; stroke: #9e6b42; stroke-width: 1.25; stroke-dasharray: 4 3; }
+.skips circle { fill: #c18d5c; stroke: none; }
+.plot button { position: relative; display: grid; place-items: center; height: 30px; width: 30px; padding: 0; margin: auto; border: 0; border-radius: 50%; background: transparent; }
+.plot i { height: 10px; width: 10px; border: 2px solid #897db4; background: #f6f3ff; border-radius: 50%; }
+.plot button[data-block=self_attn] i { border-color: #5f84ae; background: #eef6ff; }
+.plot button[data-block=mlp] i { border-color: #a97658; background: #fff6ec; }
+.plot button[aria-pressed=true] i, .plot button:hover i { border-color: #5941ae; background: #7a61ca; box-shadow: 0 0 0 3px #ddd5f3; }
+.legend { margin-top: 9px; }
+.moduleLink { margin: 5px 0 0 auto; padding: 4px 0; border: 0; color: var(--accent); background: transparent; font-size: 12px; }
+@media (max-width: 850px) { .split { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+@media (max-width: 450px) { .network { padding: 9px; } .columns span { font-size: 11px; } }

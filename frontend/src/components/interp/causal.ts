@@ -21,10 +21,10 @@ export function sumContributions(components: readonly DLAComponent[]) {
 }
 
 export function contributionLabel(component: DLAComponent) {
-  if (component.layer_idx === null) return component.name;
+  if (component.layer_idx === null) return component.name === 'embedding' ? '词嵌入' : component.name;
   return component.head_idx === null
-    ? `L${component.layer_idx}.${component.name.toUpperCase()}`
-    : `L${component.layer_idx}.H${component.head_idx}`;
+    ? `第 ${component.layer_idx + 1} 层 · ${component.name === 'mlp' ? '前馈网络' : component.name}`
+    : `第 ${component.layer_idx + 1} 层 · 注意力头 ${component.head_idx}`;
 }
 
 export function headContributions(components: readonly DLAComponent[]) {
@@ -50,7 +50,7 @@ export function signedBars(entries: { label: string; value: number }[], name: st
   return {
     grid: { top: 10, left: 8, bottom: 12, right: scrollable ? 46 : 16, containLabel: true },
     tooltip: { trigger: 'axis', renderMode: 'richText', confine: true, axisPointer: { type: 'shadow' } },
-    xAxis: { type: 'value', splitLine: { lineStyle: { color: '#2a3a48' } } },
+    xAxis: { type: 'value', splitLine: { lineStyle: { color: '#dddbe7' } } },
     yAxis: { type: 'category', inverse: true, data: entries.map(entry => entry.label), axisLabel: { interval: 0 } },
     dataZoom: scrollable
       ? [{ type: 'slider', yAxisIndex: 0, right: 3, width: 15, startValue: 0, endValue: 15, showDetail: false }]
@@ -58,7 +58,7 @@ export function signedBars(entries: { label: string; value: number }[], name: st
     series: [{
       type: 'bar', name, barMaxWidth: 15,
       data: entries.map(({ value }) => ({
-        value, itemStyle: { color: value < 0 ? '#e9a07e' : '#65d5bd' },
+        value, itemStyle: { color: value < 0 ? '#b76c4b' : '#7160be' },
       })),
     }],
   };

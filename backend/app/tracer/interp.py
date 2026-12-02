@@ -141,7 +141,8 @@ def activation_patching(state, body):
                 return output, result[1]
             residuals[-1].append(effect(layer.register_forward_hook(patch_position)))
     return dict(clean_tokens=clean_tokens, corrupted_tokens=corrupted_tokens, target_token=_candidate_token(state.tokenizer, target),
-                contrast_token_id=foil, metric=body.metric, baseline_clean_score=score(clean[-1]), baseline_corrupted_score=base,
+                contrast_token=_candidate_token(state.tokenizer, foil), contrast_token_id=foil, metric=body.metric,
+                baseline_clean_score=score(clean[-1]), baseline_corrupted_score=base,
                 head_effects=heads, mlp_effects=mlps, residual_effects=residuals)
 
 

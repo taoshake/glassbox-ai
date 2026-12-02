@@ -2,13 +2,13 @@ import { useId, useMemo, useState, type FormEvent } from 'react';
 import { extendedApi } from '../../api/extended';
 import { useAppStore } from '../../store/useAppStore';
 import type { ActivationPatchingResult } from '../../types/extended';
-import { EffectMatrix } from './EffectMatrix';
+import { EffectLegend, EffectMatrix } from './EffectMatrix';
 import { signedBars } from './causal';
 import { formatNumber, InterpChart, styles, useExperiment, type PanelProps } from './shared';
 
 function PatchingResult({ result }: { result: ActivationPatchingResult }) {
   const mlpChart = useMemo(() => signedBars(result.mlp_effects.map((value, index) => ({
-    label: `L${index}.MLP`, value,
+    label: `第 ${index + 1} 层 · 前馈网络`, value,
   })), '修补后的得分变化'), [result.mlp_effects]);
   const tokenColumns = result.clean_tokens.map((token, index) => {
     const other = result.corrupted_tokens[index];
@@ -31,11 +31,11 @@ function PatchingResult({ result }: { result: ActivationPatchingResult }) {
           <strong title={String(result.baseline_corrupted_score)}>{formatNumber(result.baseline_corrupted_score)}</strong>
         </div>
         <div className={styles.metric}><small>目标词元</small><strong>{result.target_token.display}</strong><small>ID {result.target_token.id}</small></div>
-        <div className={styles.metric}><small>干扰词元 ID</small><strong>{result.contrast_token_id}</strong></div>
+        <div className={styles.metric}><small>干扰词元</small><strong>{result.contrast_token?.display ?? '未提供解码文本'}</strong><small>ID {result.contrast_token_id}</small></div>
       </div>
     </section>
     <section className={styles.section}>
-      <div className={styles.sectionHead}><h3>注意力头因果影响</h3><span>绿色为正，橙色为负</span></div>
+      <div className={styles.sectionHead}><h3>注意力头因果影响</h3><EffectLegend /></div>
       <p>用原始输入的激活修补对照输入。每个数值等于该次修补得分减去对照基线得分。</p>
       <EffectMatrix rows={result.head_effects} label="逐层替换单个注意力头后得分的变化" />
     </section>

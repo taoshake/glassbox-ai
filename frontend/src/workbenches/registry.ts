@@ -1,13 +1,13 @@
-import { type ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
 import { Boxes, ListTree, Grid3X3, SlidersHorizontal, Undo2, ScanLine, Database, type LucideIcon } from 'lucide-react';
 import type { WorkbenchId } from '../store/useAppStore';
-import Macro3DWorkbench from './Macro3DWorkbench';
-import StepperWorkbench from './StepperWorkbench';
-import TensorWorkbench from './TensorWorkbench';
-import ParamsWorkbench from './ParamsWorkbench';
-import BackpropWorkbench from './BackpropWorkbench';
-import InterpWorkbench from './InterpWorkbench';
-import ModelHubWorkbench from './ModelHubWorkbench';
+const Macro3DWorkbench = lazy(() => import('./Macro3DWorkbench'));
+const StepperWorkbench = lazy(() => import('./StepperWorkbench'));
+const TensorWorkbench = lazy(() => import('./TensorWorkbench'));
+const ParamsWorkbench = lazy(() => import('./ParamsWorkbench'));
+const BackpropWorkbench = lazy(() => import('./BackpropWorkbench'));
+const InterpWorkbench = lazy(() => import('./InterpWorkbench'));
+const ModelHubWorkbench = lazy(() => import('./ModelHubWorkbench'));
 
 export interface WorkbenchDefinition {
   id: WorkbenchId;

@@ -14,8 +14,8 @@ export function SoftmaxMicroscope({ result }: { result: SoftmaxResult }) {
     xAxis: { type: 'category', data: entries.map(entry => '列 ' + entry.col_idx) },
     yAxis: [{ type: 'value', name: '原始分数' }, { type: 'value', name: '概率', min: 0, max: 1 }],
     series: [
-      { name: '原始分数', type: 'bar', data: entries.map(entry => chartNumber(entry.score)), itemStyle: { color: '#94bfff' } },
-      { name: '概率', type: 'bar', yAxisIndex: 1, data: entries.map(entry => chartNumber(entry.prob)), itemStyle: { color: '#79e3c8' } },
+      { name: '原始分数', type: 'bar', data: entries.map(entry => chartNumber(entry.score)), itemStyle: { color: '#4878aa' } },
+      { name: '概率', type: 'bar', yAxisIndex: 1, data: entries.map(entry => chartNumber(entry.prob)), itemStyle: { color: '#a45686' } },
     ],
   };
   return <>

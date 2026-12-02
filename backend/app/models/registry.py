@@ -94,14 +94,23 @@ class ModelRegistry:
         counts = parameter_counts(config)
         if counts["total_params"] != sum(p.numel() for p in model.parameters()):
             raise RuntimeError("预设参数量与模型的实际参数量不一致")
-        summary = {"model_id": model_id, "name": name or f"{preset} (seed={seed})",
+        base_name = name or f"{preset} (seed={seed})"
+        summary = {"model_id": model_id, "name": base_name,
                    "preset": preset, "device": str(target), "seed": seed,
+                   "weight_origin": "checkpoint" if checkpoint_path is not None else "random",
+                   "training_steps": 0, "trained_corpus": None,
                    "config": config_dict(config), **counts}
         if vault is not None:
             register_parameters(model, model_id, vault)
         with self._lock:
+            existing = {entry[1]["name"] for entry in self._models.values()}
+            if base_name in existing:
+                index = 2
+                while f"{base_name} #{index}" in existing:
+                    index += 1
+                summary["name"] = f"{base_name} #{index}"
             self._models[model_id] = (model, summary)
-        return summary
+        return dict(summary)
 
     def get(self, model_id):
         with self._lock:
@@ -111,7 +120,20 @@ class ModelRegistry:
 
     def list(self):
         with self._lock:
-            return [summary for _, summary in self._models.values()]
+            return [dict(summary) for _, summary in self._models.values()]
+
+    def weight_state(self, model_id):
+        with self._lock:
+            summary = self._models[model_id][1]
+            return {field: summary[field] for field in ("weight_origin", "training_steps", "trained_corpus")}
+
+    def record_update(self, model_id, corpus_name: str | None = None):
+        """Count only optimizer updates that reached this registered model."""
+        with self._lock:
+            summary = self._models[model_id][1]
+            summary["training_steps"] += 1
+            if corpus_name:
+                summary["trained_corpus"] = corpus_name
 
     def register_parameters(self, model_id, vault):
         register_parameters(self.get(model_id), model_id, vault)

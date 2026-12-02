@@ -7,6 +7,7 @@ import type {
   EmbeddingNeighborItem, EmbeddingNeighborsResult, ParamSpectrum1D, ParamSpectrum2D,
 } from '../../types/extended';
 import { formatScalar } from '../common/ScalarFormat';
+import { ConceptHelp } from '../common/ConceptHelp';
 import { ParamChart } from './ParamChart';
 import styles from './SvdAndNeighbors.module.css';
 
@@ -36,9 +37,26 @@ const plot = {
   legend: { top: 0 },
 };
 
+const explanations: Record<string, string> = {
+  '奇异值个数': '把矩阵按不同方向分解后得到的数目，等于行数和列数中较小的一个，其中可以包含零。',
+  '有效秩': '可以理解为有多少个方向在起主要作用。越小，权重越集中在少数方向上。',
+  '谱范数': '选一个长度为 1 的输入向量，矩阵最多能把它的长度放大到这个数。',
+  '弗罗贝尼乌斯范数 (Frobenius)': '把全部权重平方后相加，再开平方。对于同样形状的矩阵，越大表示整体权重幅度越大。',
+  '条件数': '比较矩阵对最强和最弱方向的放大程度。越大，表示不同方向的响应越不均衡。',
+  'L2 范数': '所有元素的平方和开平方，表示整条向量的长度。',
+  '元素数': '向量里一共记录了多少个数。',
+  '最小值': '本次记录中最小的有限权重。',
+  '最大值': '本次记录中最大的有限权重。',
+  '均值': '把有限权重相加再除以个数，正负权重可以互相抵消。',
+  '标准差': '权重与均值之间的典型偏离程度，越大说明各个权重越分散。',
+};
+
 function Metrics({ items }: { items: [string, string][] }) {
   return <dl className={styles.metrics}>
-    {items.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+    {items.map(([name, value]) => <div key={name}>
+      <dt>{name} <ConceptHelp label={name + '的含义'}>{explanations[name]}</ConceptHelp></dt>
+      <dd>{value}</dd>
+    </div>)}
   </dl>;
 }
 
@@ -78,7 +96,7 @@ function SpectrumView({ modelId, parameter }: { modelId: string; parameter: Para
       </small>}
     </> : <>
       <Metrics items={[
-        ['总秩（奇异值个数）', String(spectrum.rank_total)], ['有效秩', formatScalar(spectrum.effective_rank)],
+        ['奇异值个数', String(spectrum.rank_total)], ['有效秩', formatScalar(spectrum.effective_rank)],
         ['谱范数', formatScalar(spectrum.spectral_norm)], ['弗罗贝尼乌斯范数 (Frobenius)', formatScalar(spectrum.frobenius_norm)],
         ['条件数', formatScalar(spectrum.condition_number)],
       ]}/>
@@ -119,7 +137,7 @@ function NeighborTable({ title, items, sourceId }: { title: string; items: Embed
           <span className={styles.track} aria-hidden="true"><i style={{
             left: (50 + 50 * Math.min(0, item.cosine_similarity)) + '%',
             width: (50 * Math.abs(item.cosine_similarity)) + '%',
-            backgroundColor: item.cosine_similarity < 0 ? '#e8ae77' : '#79e3c8',
+            backgroundColor: item.cosine_similarity < 0 ? '#c26f4e' : '#7160c8',
           }}/></span>
           {formatScalar(item.cosine_similarity)}
         </div></td>

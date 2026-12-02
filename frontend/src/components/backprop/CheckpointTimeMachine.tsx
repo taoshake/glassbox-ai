@@ -129,7 +129,7 @@ function Timeline({ sessionId, steps }: CheckpointProps) {
       {!snapshot && !error && <p className={styles.waiting} role="status">正在读取第 {step} 步快照…</p>}
       {snapshot && !error && <div className={styles.matrices}>
         <section>
-          <h4>核心权重 <small>Weight · 第 {snapshot.layer_idx} 层</small></h4>
+          <h4>核心权重 <small>Weight · 第 {snapshot.layer_idx + 1} 层</small></h4>
           {weight ? <>
             <label className={styles.selector}>投影矩阵
               <select value={weight.name} onChange={event => setPreferredWeight(event.target.value)}>
@@ -142,7 +142,7 @@ function Timeline({ sessionId, steps }: CheckpointProps) {
           </> : <p role="alert">此快照缺少二维权重。</p>}
         </section>
         <section>
-          <h4>注意力概率 <small>Attention · 第 {snapshot.layer_idx} 层</small></h4>
+          <h4>注意力概率 <small>Attention · 第 {snapshot.layer_idx + 1} 层</small></h4>
           {heads > 0 && attention ? <>
             <label className={styles.selector}>注意力头
               <select value={head} onChange={event => setPreferredHead(Number(event.target.value))}>

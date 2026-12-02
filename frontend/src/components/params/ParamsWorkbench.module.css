@@ -2,16 +2,15 @@
   align-self: start;
   min-width: 0;
 }
-.heading, .sectionHeading, .selection {
+.sectionHeading, .selection {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
 }
-.heading h1, .sectionHeading h3, .selection h3 { margin: 0; }
-.heading span, .muted { color: #9bafbf; }
-.heading span { overflow-wrap: anywhere; }
+.sectionHeading h3, .selection h3 { margin: 0; }
+.muted { color: var(--muted); }
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -27,9 +26,17 @@
 .stack, .usage { display: grid; gap: 10px; min-width: 0; }
 .usage { gap: 4px; }
 .usage button { display: flex; align-items: center; text-align: left; justify-content: space-between; }
-.usage code { display: block; font-size: 11px; color: #a5c4ca; }
+.usage code { display: block; font-size: 11px; color: var(--muted); }
 .usage svg { flex: none; }
 .selection strong { color: var(--accent); margin-left: 6px; font-family: Consolas, monospace; }
+.selection {
+  margin-top: 12px;
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  box-shadow: 0 4px 20px #30276626;
+  border-color: #bcb2e8;
+}
 .sectionHeading { margin-bottom: 6px; }
 .tree h2 { font-size: 16px; }
 .tree h3 { font-size: 12px; margin: 8px 0 4px; color: var(--accent); }
@@ -39,7 +46,7 @@
 .tree .tied { color: var(--accent); }
 .tied svg { vertical-align: text-bottom; }
 .search { display: flex; align-items: center; position: relative; }
-.search svg { position: absolute; left: 7px; color: #9bafbf; pointer-events: none; }
+.search svg { position: absolute; left: 7px; color: var(--muted); pointer-events: none; }
 .search input { padding-left: 27px; }
 @media (max-width: 1050px) {
   .inspector { grid-template-columns: 1fr; }

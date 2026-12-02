@@ -192,6 +192,9 @@ def run_surgery(state, request):
         register_parameters(model, recording.trace_id, right)
     edited = recording.forward(*args)
     edited.update(model_id=request.model_id, surgery_edited=True)
+    edited.update(state.models.weight_state(request.model_id))
+    if request.baseline_trace_id is None:
+        baseline[0].update(state.models.weight_state(request.model_id))
     if len(recording.hits) != len(request.activation_edits):
         raise ValueError("指定层中没有执行目标激活算子")
     result = compare(state, baseline, (edited, right))

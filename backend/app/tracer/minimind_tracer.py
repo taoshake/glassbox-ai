@@ -95,7 +95,9 @@ class _Recording:
             self.refs[delta_id] = self.vault.meta(delta_id)
         params = []
         if weight:
-            param_id = f"{self.model_id}:param:{weight}"
+            param_id = self.vault.bind_parameter_snapshot(
+                f"{self.model_id}:param:{weight}", f"{self.trace_id}:param:{weight}",
+            )
             self.refs[param_id] = self.vault.meta(param_id, include_stats=False)
             params.append({"slot": "weight", "param_name": weight, "tensor_id": param_id})
         slots = []

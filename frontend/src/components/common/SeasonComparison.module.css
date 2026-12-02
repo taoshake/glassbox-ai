@@ -1,0 +1,31 @@
+.notice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: var(--chapter-note-padding, 8px 12px); border: 1px solid #e5d6ba; border-radius: 10px; background: #fffaf0; color: #584931; }
+.notice > div { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; font-size: 13px; }
+.notice strong, .notice button { display: inline-flex; align-items: center; gap: 6px; }
+.notice strong { color: #774515; }
+.notice[data-tone="trained"] { background: #f1faf5; color: #345a49; border-color: #bbdcca; }
+.notice[data-tone="trained"] strong { color: #256448; }
+.notice > div > span { display: var(--chapter-extra, inline); }
+.notice button { font-size: 13px; color: var(--accent); border-color: #d5cdea; font-weight: 600; }
+.dialog { width: min(900px, calc(100vw - 24px)); max-height: min(84vh, 850px); padding: 0; overflow: auto; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: 0 18px 60px #28213d38; }
+.dialog::backdrop { background: #221d3880; }
+.dialog > header { position: sticky; z-index: 3; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.dialog > header h2 { margin: 0; }
+.dialog > header button { display: grid; place-items: center; padding: 5px; }
+.body { display: grid; gap: 14px; padding: clamp(14px, 3vw, 24px); min-width: 0; }
+.body p { margin: 0; }
+.body > button { justify-self: start; }
+.views, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pair, .heatPair { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pair section { padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+.pair h3 { color: var(--muted); }
+.prob { color: var(--accent); font-size: clamp(22px,3vw,32px); font-variant-numeric: tabular-nums; }
+.track { height: 6px; margin: 6px 0 10px; border-radius: 4px; background: #ddd9eb; overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--accent); }
+.scroll { max-height: 315px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.scroll table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.scroll :is(td, th) { text-align: right; padding: 5px 9px; border-bottom: 1px solid var(--line); }
+.scroll th:first-child { text-align: left; }
+.scroll thead th { position: sticky; top: 0; background: var(--surface-soft); }
+.heatPair > div { min-width: 0; }
+.cell { display: grid; gap: 3px; font-size: 13px; }
+@media (max-width: 620px) { .heatPair { grid-template-columns: minmax(0,1fr); } .pair section { padding: 10px; } }

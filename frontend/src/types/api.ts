@@ -25,7 +25,8 @@ export interface HealthInfo {
 }
 interface ModelCounts { config:Record<string,unknown>; total_params:number; active_params:number; param_count_breakdown:Record<string,number> }
 export interface ModelPreset extends ModelCounts { preset:string; recommended_use:string }
-export interface ModelSummary extends ModelCounts { model_id:string; name:string; device:string }
+export interface WeightState { weight_origin?: 'random'|'checkpoint'|null; training_steps?: number|null; trained_corpus?: string|null }
+export interface ModelSummary extends ModelCounts, WeightState { model_id:string; name:string; device:string }
 export interface LoadRequest { preset?:string; config_overrides?:Record<string,unknown>; seed?:number; device?:string; checkpoint_path?:string|null; name?:string|null }
 export interface ParameterInfo extends TensorRef { param_name:string; role:'parameter'; numel:number; layer_idx:number|null; module_group:string; tied_to:string|null }
 export interface Sampling { temperature:number; top_k:number; top_p:number; repetition_penalty:number; do_sample:boolean; seed:number }
@@ -41,7 +42,7 @@ export interface OpRecord {
 }
 export type CandidateToken = (Token | {id:number;token:null;display:string;utf8_bytes:null;byte_length:null;in_tokenizer_vocab:false}) & {prob:number};
 export type NextToken = CandidateToken & {sampled_token_id:number;sampled_token_text:string;sampled_prob:number;top_candidates:CandidateToken[]};
-export interface TraceSummary { trace_id:string; model_id:string; text:string; tokens:Token[]; total_ops:number; ops:OpRecord[]; tensors:Record<string,TensorRef>; next_token:NextToken; timing_ms:number }
+export interface TraceSummary extends WeightState { trace_id:string; model_id:string; text:string; tokens:Token[]; total_ops:number; ops:OpRecord[]; tensors:Record<string,TensorRef>; next_token:NextToken; timing_ms:number; surgery_edited?:boolean }
 export interface ForwardRequest { model_id:string; text:string; add_bos?:boolean; sampling?:Partial<Sampling> }
 export interface ProvenanceRequest { output_coord:number[]; top_k_contributors?:number; output_slot?:string|null }
 export interface CellResult { output_coord:number[]; output_slot:string; output_value:Nullable; special:Special|null; formula_substituted:string; reconstructed_sum:Nullable; numerical_error:Nullable; [key:`${string}_special`]:Special|undefined }

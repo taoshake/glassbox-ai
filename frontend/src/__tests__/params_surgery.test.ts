@@ -4,7 +4,7 @@ import { buildSurgeryRequest } from '../components/params/SurgeryStudioPanel';
 import type { ForwardRequest, ParameterInfo } from '../types/api';
 import type { SurgeryRequest, WeightEdit } from '../types/extended';
 import { validateArchitecture, type ArchitectureConfig } from '../workbenches/ModelHubWorkbench';
-import { previewStride, weightCoordinate } from '../workbenches/ParamsWorkbench';
+import { previewStride, selectedWeight, weightCoordinate } from '../workbenches/ParamsWorkbench';
 
 function parameter(name: string, layer: number | null, shape: number[], tiedTo: string | null = null): ParameterInfo {
   return {
@@ -29,7 +29,7 @@ describe('参数目录', () => {
   it('按模型的执行顺序和数值层号分组，保留共享权重的每个名称', () => {
     const groups = groupParameters(parameters);
     expect(groups.map(g => g.title)).toEqual([
-      '词嵌入 (Embedding)', '第 2 层 (Layer 2)', '第 10 层 (Layer 10)', '最终归一化 (Final Norm)', '语言模型头 (LM Head)',
+      '词嵌入 (Embedding)', '第 3 层', '第 11 层', '最终归一化 (Final Norm)', '语言模型头 (LM Head)',
     ]);
     expect(groups[1].branches.map(b => b.items)).toEqual([[norm], [query], [denseGate]]);
     expect(groups[2].branches).toEqual([{ title: '混合专家 (MoE)', items: [expert, router] }]);
@@ -60,6 +60,12 @@ describe('从预览定位原始单元格', () => {
   it('向量使用单轴坐标，微型矩阵默认无损', () => {
     expect(previewStride(query.shape)).toBe(1);
     expect(weightCoordinate(norm.shape, 0, 3, 2)).toEqual([6]);
+  });
+  it.each([1, 2])('热力图和数值表共用的选格逻辑保留首格及其零值（步长 %i）', step => {
+    const data = Float32Array.of(0, -1, 2, 3);
+    const coord = weightCoordinate(query.shape, 0, 0, step);
+    expect(selectedWeight(coord, step, 2, data)).toEqual({ selected: [0, 0], value: 0 });
+    expect(selectedWeight(null, step, 2, data)).toEqual({ selected: null, value: undefined });
   });
 });
 

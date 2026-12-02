@@ -94,11 +94,11 @@ function AblationMatrix({ model, selected, onChange }: {
     <caption className={styles.caption}>勾选要在手术轨中消融的结构</caption>
     <thead><tr><th scope="col">层号</th>{columns.map(col => <th key={col.title} scope="col">{col.title}</th>)}</tr></thead>
     <tbody>{Array.from({ length: Number(num_hidden_layers) }, (_, layer_idx) => <tr key={layer_idx}>
-      <th scope="row">{layer_idx}</th>
+      <th scope="row">第 {layer_idx + 1} 层</th>
       {columns.map(({ title, spec }) => {
         const item = { ...spec, layer_idx }, key = id(item);
         return <td key={key}><label className={styles.check}>
-          <input type="checkbox" aria-label={`消融第 ${layer_idx} 层 · ${title}`} checked={checked.has(key)}
+          <input type="checkbox" aria-label={`消融第 ${layer_idx + 1} 层 · ${title}`} checked={checked.has(key)}
             onChange={e => onChange(e.target.checked ? [...selected, item] : selected.filter(entry => id(entry) !== key))} />
         </label></td>;
       })}
@@ -145,7 +145,7 @@ const checkpointNames: Record<string, string> = {
   'rmsnorm.scale': '最终归一化', 'lm_head.proj': '输出投影',
 };
 function checkpointName(point: CheckpointDelta) {
-  return (point.layer_idx === null ? '' : `第 ${point.layer_idx} 层 · `) + (checkpointNames[point.op_type] ?? point.op_type);
+  return (point.layer_idx === null ? '' : `第 ${point.layer_idx + 1} 层 · `) + (checkpointNames[point.op_type] ?? point.op_type);
 }
 
 function DeltaPlane({ tensorId }: { tensorId: string }) {
@@ -167,7 +167,7 @@ function DeltaPlane({ tensorId }: { tensorId: string }) {
   if (error) return <p role="alert">{error}</p>;
   if (!plane) return <p role="status">正在读取差值张量…</p>;
   const labels = (length: number) => Array.from({ length }, (_, i) => String(i * plane.step));
-  return <><p><code>{tensorId}</code><br />形状 [{plane.shape.join(' × ')}] · 取样步长 {plane.step}</p>
+  return <><p title={tensorId}>检查点差值 · 形状 [{plane.shape.join(' × ')}] · 取样步长 {plane.step}</p>
     <MatrixHeatmapGL data={plane.data} rows={plane.rows} cols={plane.cols} rowLabels={labels(plane.rows)} colLabels={labels(plane.cols)} /></>;
 }
 
@@ -199,10 +199,11 @@ interface StudioProps {
   model: ModelSummary;
   parameters: ParameterInfo[];
   weightEdits: WeightEdit[];
+  added?: WeightEdit | null;
   onWeightEditsChange: (edits: WeightEdit[]) => void;
 }
 
-export function SurgeryStudioPanel({ model, parameters, weightEdits, onWeightEditsChange }: StudioProps) {
+export function SurgeryStudioPanel({ model, parameters, weightEdits, added, onWeightEditsChange }: StudioProps) {
   const { promptText, addBos, sampling, selectedParamName, activeTrace, openTrace, loadingTrace } = useAppStore();
   const [activations, setActivations] = useState<{ key: number; edit: ActivationEdit }[]>([]);
   const [ablations, setAblations] = useState<AblationSpec[]>([]);
@@ -210,6 +211,8 @@ export function SurgeryStudioPanel({ model, parameters, weightEdits, onWeightEdi
   const [pending, setPending] = useState(false), [error, setError] = useState('');
   const nextKey = useRef(0), ticket = useRef(0);
   const id = useId();
+  const addedCard = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => { if (added) addedCard.current?.scrollIntoView?.({ block: 'nearest' }); }, [added]);
   useEffect(() => () => { ticket.current++; }, [model.model_id]);
   const paramsByName = useMemo(() => new Map(parameters.map(p => [p.param_name, p])), [parameters]);
   const defaultParam = paramsByName.get(selectedParamName ?? '') ?? parameters[0];
@@ -269,7 +272,8 @@ export function SurgeryStudioPanel({ model, parameters, weightEdits, onWeightEdi
       {!weightEdits.length && <p className={styles.hint}>从矩阵点选单元格加入，或在此添加一项权重编辑。</p>}
       {weightEdits.map((edit, i) => {
         const param = paramsByName.get(edit.param_name);
-        return <fieldset className={styles.edit} key={i}><legend>权重编辑 {i + 1}</legend>
+        return <fieldset className={styles.edit} ref={edit === added ? addedCard : undefined} key={i}><legend>权重编辑 {i + 1}</legend>
+          {edit === added && <strong className={styles.wide} role="status">✓ 已加入 {edit.param_name} [{edit.coord.join(', ')}]，当前共 {weightEdits.length} 项权重编辑</strong>}
           <label className={styles.wide}>参数<select value={edit.param_name} onChange={e => {
             const selected = paramsByName.get(e.target.value)!;
             changeWeight(i, { param_name: selected.param_name, coord: selected.shape.map(() => 0) });
@@ -293,7 +297,7 @@ export function SurgeryStudioPanel({ model, parameters, weightEdits, onWeightEdi
           const options = opNames.get(layer);
           const op = options?.has(edit.op_type) ? edit.op_type : options?.keys().next().value ?? (layer === null ? 'embed_lookup' : 'residual.add_attn');
           changeActivation(key, { layer_idx: layer, op_type: op });
-        }}><option value="">全局算子</option>{layers.map(layer => <option key={layer} value={layer}>第 {layer} 层</option>)}</select></label>
+        }}><option value="">全局算子</option>{layers.map(layer => <option key={layer} value={layer}>第 {layer + 1} 层</option>)}</select></label>
         <label className={styles.wide}>算子类型<input list={`${id}-ops-${key}`} value={edit.op_type}
           onChange={e => changeActivation(key, { op_type: e.target.value })} />
           <datalist id={`${id}-ops-${key}`}>{[...(opNames.get(edit.layer_idx) ?? (edit.layer_idx === null ? globalExamples : layerExamples))].map(([name, display]) =>
@@ -315,7 +319,7 @@ export function SurgeryStudioPanel({ model, parameters, weightEdits, onWeightEdi
     {outcome && <div key={outcome.result.edited_trace_id} className={styles.studio}>
       <div className={styles.heading}><div><h2>双轨对比结果</h2>
         <small>本次运行「{outcome.request.text}」 · 权重 {outcome.request.weight_edits.length} 项 · 激活 {outcome.request.activation_edits.length} 项 · 消融 {outcome.request.ablations.length} 项</small>
-      </div><button disabled={loadingTrace || pending} onClick={() => openEdited(outcome.result.edited_trace_id)}>在单步执行机中打开手术版 Trace</button></div>
+      </div><button disabled={loadingTrace || pending} onClick={() => openEdited(outcome.result.edited_trace_id)}>在推理过程中打开手术结果 →</button></div>
       <CandidateChart result={outcome.result} />
       <div className={styles.rankings}><DiffTable title="概率上升最多的词元" items={outcome.result.logit_diff.top_increases} />
         <DiffTable title="概率下降最多的词元" items={outcome.result.logit_diff.top_decreases} /></div>

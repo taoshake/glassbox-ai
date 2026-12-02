@@ -9,7 +9,7 @@ use([BarChart,GridComponent,TooltipComponent,CanvasRenderer]);
 function Distribution({hist}:{hist:Histogram}){
   const host=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(!host.current||!hist.counts.length)return;const chart=init(host.current);const labels=hist.counts.map((_,idx)=>`${hist.bin_edges[idx]} 至 ${hist.bin_edges[idx+1]}`);
-    chart.setOption({animation:false,tooltip:{trigger:'axis',confine:true},grid:{left:38,right:8,top:10,bottom:20},xAxis:{type:'category',data:labels,axisLabel:{show:false}},yAxis:{type:'value',minInterval:1},series:[{name:'元素数',type:'bar',barCategoryGap:'0%',data:hist.counts,itemStyle:{color:'#4ccab3'}}]});const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>chart.resize());observer?.observe(host.current);return()=>{observer?.disconnect();chart.dispose();};},[hist]);
+    chart.setOption({animation:false,tooltip:{trigger:'axis',confine:true},grid:{left:38,right:8,top:10,bottom:20},xAxis:{type:'category',data:labels,axisLabel:{show:false}},yAxis:{type:'value',minInterval:1},series:[{name:'元素数',type:'bar',barCategoryGap:'0%',data:hist.counts,itemStyle:{color:'#7262c4'}}]});const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>chart.resize());observer?.observe(host.current);return()=>{observer?.disconnect();chart.dispose();};},[hist]);
   return <div className="histogram" ref={host} aria-label={`${hist.counts.length} 桶有限值直方图`}/>;
 }
 export function TensorStatsPanel({tensor,onSelect}:{tensor:TensorRef;onSelect:(coord:number[])=>void}){

@@ -1,3 +1,4 @@
+import { AdvancedHeading } from '../components/common/AdvancedHeading';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { ArrowUpRight, Box, Columns2, GitFork, Layers3, SlidersHorizontal } from 'lucide-react';
 import { KatexFormula } from '../components/common/KatexFormula';
@@ -10,16 +11,23 @@ import styles from '../components/macro/Macro.module.css';
 const ComputeGraph2D = lazy(() => import('../components/macro/ComputeGraph2D'));
 const TensorCity3D = lazy(() => import('../components/macro/TensorCity3D'));
 const views = [
-  { id: 'graph', label: '2D 分层计算图 (React Flow)', icon: GitFork },
-  { id: 'city', label: '3D 张量空间 (Three.js)', icon: Box },
+  { id: 'graph', label: '2D 流程图', icon: GitFork },
+  { id: 'city', label: '3D 立体视图', icon: Box },
   { id: 'split', label: '左右联动分屏', icon: Columns2 },
 ] as const;
 type View = typeof views[number]['id'];
 
-function Details({ trace, op, group, onSelect }: {
+export function cityWeightMembers(ops: OpRecord[], op: OpRecord) {
+  const layer = ops.filter(member => member.layer_idx === op.layer_idx && member.params.length);
+  const block = layer.filter(member => member.block === op.block);
+  return block.length || op.layer_idx === null ? block : layer;
+}
+
+function Details({ trace, op, group, city, onSelect }: {
   trace: TraceSummary;
   op: OpRecord;
   group: ComputeNode | null;
+  city: boolean;
   onSelect: (id: string, tensorId?: string) => void;
 }) {
   const currentId = useAppStore(state => state.selectedTensorId);
@@ -27,7 +35,7 @@ function Details({ trace, op, group, onSelect }: {
   const selectParam = useAppStore(state => state.selectParam);
   const [preferredWeight, setPreferredWeight] = useState('');
   const members = group?.ops ?? [op];
-  const weights = new Map(members.flatMap(member =>
+  const weights = new Map((city ? cityWeightMembers(trace.ops, op) : members).flatMap(member =>
     member.params.map(param => [param.param_name, { member, param }] as const)));
   const selectedParam = op.params.find(p => p.tensor_id === currentId);
   const weightName = weights.has(preferredWeight) ? preferredWeight :
@@ -49,7 +57,7 @@ function Details({ trace, op, group, onSelect }: {
       </label>
     </div>}
     <div className={styles.opHeader}>
-      <small>{op.layer_idx === null ? '模型级算子' : `第 ${op.layer_idx} 层`} · {op.op_id}</small>
+      <small>{op.layer_idx === null ? '模型级算子' : `第 ${op.layer_idx + 1} 层`} · {op.op_id}</small>
       <h3>{op.display_name}</h3>
       <code>{op.op_type}</code>
     </div>
@@ -61,7 +69,7 @@ function Details({ trace, op, group, onSelect }: {
       <div><dt>算子耗时</dt><dd>{formatScalar(op.duration_ms, 3)} ms</dd></div>
     </dl>
     <div className={styles.actions}>
-      <button onClick={() => jump('stepper')}>在单步执行机拆解公式<ArrowUpRight size={15}/></button>
+      <button onClick={() => jump('stepper', op.op_id)}>在推理图中查看这一步<ArrowUpRight size={15}/></button>
       {slots.length > 1 && <label>检查张量
         <select value={slot?.tensor_id ?? ''} onChange={event => onSelect(op.op_id, event.target.value)}>
           {slots.map(item => <option key={item.slot + item.tensor_id} value={item.tensor_id}>
@@ -75,7 +83,7 @@ function Details({ trace, op, group, onSelect }: {
         if (currentId !== tensor.tensor_id) onSelect(op.op_id, tensor.tensor_id);
         jump('tensor');
       }}>在张量显微镜看全数值<ArrowUpRight size={15}/></button>
-      {weights.size > 1 && <label>关联权重
+      {weights.size > 1 && <label>{city ? '所在层或模块的关联权重' : '关联权重'}
         <select value={weightName ?? ''} onChange={event => setPreferredWeight(event.target.value)}>
           {Array.from(weights.keys(), name => <option key={name}>{name}</option>)}
         </select>
@@ -109,10 +117,9 @@ export default function Macro3DWorkbench() {
     useAppStore.setState({ selectedOpId: id, selectedTensorId: tensorId, selectedParamName: param?.param_name ?? null, selectedCoord: null });
   }, [selectOp]);
   return <main className={styles.workbench}>
-    <div className={styles.heading}>
-      <h1>宏观计算图与张量城</h1>
-      {trace && <span><Layers3 size={15} aria-hidden/>{new Set(trace.ops.flatMap(item => item.layer_idx === null ? [] : [item.layer_idx])).size} 层 · {trace.total_ops} 个算子</span>}
-    </div>
+    <AdvancedHeading title="宏观计算图与张量城" icon={Layers3}>
+      {trace && <span>{new Set(trace.ops.flatMap(item => item.layer_idx === null ? [] : [item.layer_idx])).size} 层 · {trace.total_ops} 个算子</span>}
+    </AdvancedHeading>
     <div className={styles.views} role="group" aria-label="计算图视图">
       {views.map(({ id, label, icon: Icon }) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>
         <Icon size={16} aria-hidden/>{label}
@@ -132,7 +139,7 @@ export default function Macro3DWorkbench() {
       </div>}
       <aside className={styles.details} aria-label="节点详情">
         <h2><SlidersHorizontal size={16} aria-hidden/>节点详情</h2>
-        {trace && op ? <Details key={trace.trace_id + op.op_id} trace={trace} op={op} group={group} onSelect={select}/> :
+        {trace && op ? <Details key={trace.trace_id + op.op_id} trace={trace} op={op} group={group} city={view !== 'graph'} onSelect={select}/> :
           <p>选择计算图节点或三维模块，可查看算子、输出张量与关联权重。</p>}
       </aside>
     </div>

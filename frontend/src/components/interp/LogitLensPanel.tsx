@@ -5,10 +5,16 @@ import type { LogitLensCell, LogitLensResult } from '../../types/extended';
 import { logitIntensity, logitRange, type LogitMetric } from './logit';
 import { InterpChart, formatNumber, formatPercent, styles, useExperiment, type PanelProps } from './shared';
 
+function stageLabel(stage: string) {
+  if (stage === 'embedding') return '词嵌入';
+  const match = /^layer\.(\d+)\.(post_attn|post_mlp)$/.exec(stage);
+  return match ? `第 ${Number(match[1])+1} 层 · ${match[2] === 'post_attn' ? '注意力后' : '前馈后'}` : stage;
+}
+
 function cellColor(intensity: number | null, metric: LogitMetric) {
   if (intensity === null) return 'transparent';
-  const hue = metric === 'entropy' ? 258 : 172;
-  return `hsl(${hue} 40% ${13 + 24 * intensity}%)`;
+  const hue = metric === 'entropy' ? 24 : 251;
+  return `hsl(${hue} 55% ${98 - 25 * intensity}%)`;
 }
 
 function candidateChart(cell: LogitLensCell): EChartsOption {
@@ -25,7 +31,7 @@ function candidateChart(cell: LogitLensCell): EChartsOption {
       axisLabel: { interval: 0, width: 95, overflow: 'truncate' },
     },
     series: [{
-      type: 'bar', name: '候选概率', barMaxWidth: 15, itemStyle: { color: '#79d5c0' },
+      type: 'bar', name: '候选概率', barMaxWidth: 15, itemStyle: { color: '#6654b8' },
       data: cell.top_tokens.map(token => token.prob),
       label: { show: true, position: 'right', formatter: item => formatPercent(Number(item.value)) },
     }],
@@ -38,10 +44,9 @@ function trajectoryChart(result: LogitLensResult, position: number): EChartsOpti
     tooltip: { trigger: 'axis', renderMode: 'richText', confine: true },
     legend: { data: ['熵（nat）', '最终目标词概率'] },
     xAxis: {
-      type: 'category', data: result.stages,
+      type: 'category', data: result.stages.map(stageLabel),
       axisLabel: {
         hideOverlap: true, rotate: 26,
-        formatter: name => name.replace('embedding', '嵌入').replace(/^layer\.(\d+)\.post_attn$/, 'L$1 注意力').replace(/^layer\.(\d+)\.post_mlp$/, 'L$1 MLP'),
       },
     },
     yAxis: [
@@ -50,11 +55,11 @@ function trajectoryChart(result: LogitLensResult, position: number): EChartsOpti
     ],
     series: [
       {
-        name: '熵（nat）', type: 'line', itemStyle: { color: '#bbabef' },
+        name: '熵（nat）', type: 'line', itemStyle: { color: '#aa6243' },
         data: result.grid.map(row => row[position].entropy),
       },
       {
-        name: '最终目标词概率', type: 'line', yAxisIndex: 1, itemStyle: { color: '#79d5c0' },
+        name: '最终目标词概率', type: 'line', yAxisIndex: 1, itemStyle: { color: '#6654b8' },
         tooltip: { valueFormatter: value => formatPercent(Number(value)) },
         data: result.grid.map(row => row[position].final_top1_prob),
       },
@@ -76,7 +81,7 @@ function CellDetail({ result, stage, position, onClose }: {
         <h3>词元 #{position} · {token.display}</h3>
         <button type="button" onClick={onClose}>关闭详情</button>
       </div>
-      <code>{result.stages[stage]}</code>
+      <span title={result.stages[stage]}>{stageLabel(result.stages[stage])}</span>
       <h4>候选概率（Top-{cell.top_tokens.length}）</h4>
       <div style={{ maxHeight: 330, overflowY: 'auto' }}>
         <InterpChart option={bars} height={Math.max(140, 48 + cell.top_tokens.length * 26)} label="当前阶段的下一词元候选概率" />
@@ -122,15 +127,15 @@ function LensMatrix({ result }: { result: LogitLensResult }) {
             </tr></thead>
             <tbody>{result.stages.map((stage, row) => (
               <tr key={stage}>
-                <th scope="row"><code>{stage}</code></th>
+                <th scope="row" title={stage}>{stageLabel(stage)}</th>
                 {result.grid[row].map((cell, position) => {
                   const top = cell.top_tokens[0];
                   const active = selected?.[0] === row && selected[1] === position;
                   return (
                     <td key={position}>
                       <button type="button" className={active ? `${styles.cell} ${styles.selected}` : styles.cell}
-                        aria-pressed={active} title={`${stage} · 位置 ${position} · ${metricLabel} ${formatMetric(cell[metric])}`}
-                        style={{ background: cellColor(logitIntensity(cell[metric], range), metric), color: '#fff' }}
+                        aria-pressed={active} title={`${stageLabel(stage)} · 位置 ${position} · ${metricLabel} ${formatMetric(cell[metric])}`}
+                        style={{ background: cellColor(logitIntensity(cell[metric], range), metric), color: 'var(--ink)' }}
                         onClick={() => setSelected([row, position])}>
                         <strong>{top?.display ?? '无候选'}</strong>
                         {top && <span style={{ display: 'block' }}>{formatPercent(top.prob)}</span>}

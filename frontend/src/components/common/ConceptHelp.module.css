@@ -1,0 +1,25 @@
+.help button {
+  display: inline-grid;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1;
+  vertical-align: middle;
+}
+.note:not([hidden]) {
+  display: block;
+  max-width: 32em;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 400 13px/1.6 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  text-align: left;
+  white-space: normal;
+}

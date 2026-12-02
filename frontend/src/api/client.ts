@@ -45,11 +45,18 @@ export async function parseBinarySlice(response:Response):Promise<BinarySliceRes
 const cache=new Map<string,BinarySliceResult>(), pending=new Map<string,Promise<BinarySliceResult>>();
 let cachedBytes=0;
 export async function fetchTensorSlice(id:string,opts:SliceOptions={}):Promise<BinarySliceResult> {
-  const key=`${tensor(id)}/slice?${query({...opts,format:'binary'})}`, hit=cache.get(key);
+  const key=`${tensor(id)}/slice?${query({...opts,format:'binary'})}`;
+  async function read() {
+    const result = await parseBinarySlice(await request(key));
+    if (result.tensorId !== id) throw new Error('切片标识不匹配');
+    return result;
+  }
+  // Even an in-flight request may precede an update of the current model.
+  if (id.startsWith('mdl_') && id.includes(':param:')) return read();
+  const hit=cache.get(key);
   if(hit) { cache.delete(key); cache.set(key,hit); return hit; }
   const active=pending.get(key); if(active) return active;
-  const task=request(key).then(parseBinarySlice).then(result=>{
-    if(result.tensorId!==id) throw new Error('切片标识不匹配');
+  const task=read().then(result=>{
     cache.set(key,result); cachedBytes+=result.data.byteLength;
     while(cache.size>64 || cachedBytes>64*1024*1024) { const oldest=cache.keys().next().value!; cachedBytes-=cache.get(oldest)!.data.byteLength; cache.delete(oldest); }
     return result;

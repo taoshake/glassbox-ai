@@ -1,9 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildCityLayout } from '../components/macro/cityLayout';
+import { cityWeightMembers } from '../workbenches/Macro3DWorkbench';
 import { buildComputeGraph } from '../components/macro/graphBuilder';
 import { describeSweep, pickSweepOp } from '../components/macro/sweepMath';
 import { readSweep } from '../components/macro/sweepPlanes';
+import { placeLabels } from '../components/macro/labelPlacement';
 import type { OpRecord, Slot, TensorRef, TraceSummary } from '../types/api';
+
+it('三维视角中相邻层投影重合时保留全部标签，并限制在画布内', () => {
+  const anchors = [12, 14, 15, 17].map(y => ({ x: 15, y, width: 85, height: 20 }));
+  const boxes = placeLabels(anchors, 140, 120);
+  for (const [i, box] of boxes.entries()) {
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(120);
+    for (const other of boxes.slice(0, i)) {
+      expect(box!.y + box!.height <= other!.y || other!.y + other!.height <= box!.y).toBe(true);
+    }
+  }
+});
 
 function tensor(id: string, shape: number[], role: TensorRef['role'] = 'activation'): TensorRef {
   return { tensor_id: id, name: id, role, shape, axis_names: [], dtype: 'float32', stats: null };
@@ -124,6 +139,10 @@ describe('分层计算图', () => {
 });
 
 describe('张量城三维布局', () => {
+  it('注意力概率优先关联同模块权重，无权重的残差模块回退到同层', () => {
+    expect(cityWeightMembers(ops, probability.op)).toEqual([q.op, k.op, out.op]);
+    expect(cityWeightMembers(ops, residual1.op)).toEqual([q.op, k.op, out.op, up.op, down.op]);
+  });
   it('按执行顺序排列词嵌入、不同模型层与输出阶段，楼体坐标均落入对应基座', () => {
     const city = buildCityLayout({ ops: [...ops].reverse(), tensors });
     expect(city.decks.map(deck => deck.layer)).toEqual([null, 0, 1, null, null, null]);

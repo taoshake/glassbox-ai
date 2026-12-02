@@ -5,10 +5,11 @@ import { BackwardMicroscopePanel } from '../components/backprop/BackwardMicrosco
 import { LiveTrainingPanel } from '../components/backprop/LiveTrainingPanel';
 import styles from '../components/backprop/Backprop.module.css';
 import { useAppStore } from '../store/useAppStore';
+import { LessonHero } from '../components/common/LessonHero';
 
 const modes = [
-  { id: 'backward', name: '单步反传与 AdamW', icon: Microscope },
-  { id: 'training', name: '实时训练与检查点', icon: Activity },
+  { id: 'backward', name: '观察一步训练', icon: Microscope },
+  { id: 'training', name: '连续训练与检查点', icon: Activity },
 ] as const;
 type Mode = typeof modes[number]['id'];
 
@@ -34,7 +35,7 @@ export default function BackpropWorkbench() {
     document.getElementById(`backprop-tab-${next}`)?.focus();
   }
   return <main className={`workspace ${styles.workspace}`}>
-    <h1>反向传播与训练实验室</h1>
+    <LessonHero chapter="training" />
     <div className={styles.tabs} role="tablist" aria-label="反向传播与训练模式">
       {modes.map(({ id, name, icon: Icon }) =>
         <button key={id} role="tab" id={`backprop-tab-${id}`} aria-selected={id === mode}

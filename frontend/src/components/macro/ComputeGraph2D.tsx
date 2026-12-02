@@ -17,11 +17,11 @@ const height = 130;
 const elk = new ELK();
 const levels: [GraphLevel, string][] = [['macro', '宏观'], ['block', '子模块'], ['atomic', '原子算子']];
 const categoryColors: Record<string, string> = {
-  lookup: '#86d8ad', transformer: '#72aef2', rmsnorm: '#b2a1f1', attention: '#69cdd7',
-  residual: '#efb86a', ffn: '#ef9898', moe_route: '#e69bc6', matmul: '#79c4e6',
-  sampling: '#e6c277', softmax: '#89d2aa', elementwise: '#dba88d', rope: '#a5b7e7', reshape: '#9db6c7',
+  lookup: '#5d47ad', transformer: '#4265ae', rmsnorm: '#6954a8', attention: '#386f99',
+  residual: '#956011', ffn: '#b44e61', moe_route: '#92539c', matmul: '#4265ae',
+  sampling: '#946315', softmax: '#7150ad', elementwise: '#a75243', rope: '#5f5c9e', reshape: '#62677a',
 };
-const nodeColor = (node: ComputeNode) => categoryColors[node.category] ?? '#8eb0c1';
+const nodeColor = (node: ComputeNode) => categoryColors[node.category] ?? '#62677a';
 type Graph = ReturnType<typeof buildComputeGraph>;
 type GraphLayout = {
   graph: Graph;
@@ -69,7 +69,7 @@ const OpCard = memo(function OpCard({ data: { item, energyRatio }, selected }: N
     <Handle type="target" position={Position.Left} isConnectable={false} className={styles.port} />
     <button type="button" className={styles.card} aria-pressed={selected} aria-label={item.title}
       style={{ '--node-color': nodeColor(item) } as CSSProperties}>
-      <span className={styles.index}><span>{item.layer === null ? '模型' : `第 ${item.layer} 层`}</span>
+      <span className={styles.index}><span>{item.layer === null ? '模型' : `第 ${item.layer + 1} 层`}</span>
         <span>{item.ops.length === 1 ? item.op.op_id : `${item.ops.length} 个算子`}</span></span>
       <strong>{title}</strong><span className={styles.subtitle}>{subtitle?.replace(/[)）]$/, '') ?? item.op.op_type}</span>
       <span className={styles.shape} title={item.output?.name}>输出 [{item.output?.shape.join(', ') ?? '—'}]</span>
@@ -137,7 +137,7 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
   }, [graph, positioned, selected]);
   const edges = useMemo<Wire[]>(() => positioned ? graph.edges.map(edge => {
     const outgoing = edge.source === selected?.id, incoming = edge.target === selected?.id;
-    const color = incoming ? '#a7beff' : outgoing ? '#7fe9c6' : edge.residual ? '#bb9362' : '#66869a';
+    const color = incoming ? '#6756ba' : outgoing ? '#b24d62' : edge.residual ? '#9a651a' : '#9d95af';
     return { ...edge, type: 'dependency', data: { path: positioned.paths.get(edge.id) ?? '' },
       zIndex: incoming || outgoing ? 1 : 0, markerEnd: { type: MarkerType.ArrowClosed, color },
       style: { stroke: color, strokeWidth: incoming || outgoing ? 3 : 1.8, strokeDasharray: edge.residual ? '7 4' : undefined },
@@ -202,8 +202,10 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
     }
   }
 
+  // The overview fits every stage. In a long expanded diagram, keep the
+  // selected operator and its neighbours readable; “显示全图” still fits all.
   const focusIndex = Math.max(0, graph.nodes.findIndex(node => node === selected));
-  const initialNodes = graph.nodes.slice(Math.max(0, focusIndex - 1), focusIndex + 3);
+  const initialNodes = level === 'macro' ? undefined : graph.nodes.slice(Math.max(0, focusIndex - 1), focusIndex + 3);
   return <section className={styles.panel} aria-label="分层计算图">
     <div className={styles.toolbar}>
       <div className={styles.heading}><h3>分层计算图</h3><span>{nodes.length || graph.nodes.length} 个节点 · {graph.edges.length} 条依赖</span></div>
@@ -213,7 +215,7 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
       </div>
       {level === 'atomic' && <select aria-label="展开原子算子的层" value={activeScope}
         onChange={event => setScope(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
-        {layers.map(layer => <option key={layer} value={layer}>第 {layer} 层</option>)}<option value="all">全部层</option>
+        {layers.map(layer => <option key={layer} value={layer}>第 {layer + 1} 层</option>)}<option value="all">全部层</option>
       </select>}
       <form className={styles.search} onSubmit={locate}>
         <input type="search" value={query} aria-label="搜索算子名称或编号" placeholder="搜索名称或算子编号" onChange={event => setQuery(event.target.value)} />
@@ -228,11 +230,11 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
         nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
         zoomOnDoubleClick={false} deleteKeyCode={null} minZoom={0.02} maxZoom={2.6} fitView
         fitViewOptions={{ nodes: initialNodes, padding: 0.12, maxZoom: 1.12 }}
-        ariaLabelConfig={labels} colorMode="dark">
-        <Background gap={18} size={1} color="#33475a" />
+        ariaLabelConfig={labels} colorMode="light">
+        <Background gap={18} size={1} color="#d5d0e2" />
         <Controls showInteractive={false} fitViewOptions={{ padding: 0.12, maxZoom: 1.12 }} />
         <MiniMap<Card> pannable zoomable ariaLabel="计算图导航缩略图" style={{ width: 116, height: 70 }}
-          nodeColor={node => nodeColor(node.data.item)} bgColor="#101b27" maskColor="#101b279c" maskStrokeColor="#5d8588" />
+          nodeColor={node => nodeColor(node.data.item)} bgColor="#fcfbff" maskColor="#dad6e688" maskStrokeColor="#9182b4" />
       </ReactFlow> : <div role="status" className={styles.message}>{failedGraph === graph ? '计算图布局失败，请切换粒度重试。' :
         !graph.nodes.length ? '当前追踪没有算子记录。' : '正在排列计算依赖…'}</div>}
     </div>

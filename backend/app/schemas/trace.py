@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import Field, model_validator
 
-from .common import Contract, DeltaSummary, RequestBody, TensorRef
+from .common import Contract, DeltaSummary, RequestBody, TensorRef, WeightState
 
 
 class Sampling(RequestBody):
@@ -77,7 +77,7 @@ class OpRecord(Contract):
     duration_ms: float
 
 
-class TraceSummary(Contract):
+class TraceSummary(WeightState):
     trace_id: str
     model_id: str
     text: str

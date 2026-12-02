@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from ..schemas.provenance import ProvenanceRequest, ProvenanceResult
 from ..schemas.trace import ForwardRequest, TokenizeRequest, TraceSummary
 from ..tracer.minimind_tracer import InstrumentedMiniMind
+from ..tracer.backward_tracer import model_lock
 from ..tracer.provenance import provenance
 from ..tracer.vault import TensorVault, json_number
 from .runtime import Runtime, runtime
@@ -32,7 +33,9 @@ def forward(body: ForwardRequest, state: Runtime = Depends(runtime)):
         raise ValueError("输入词元编号超出模型词表范围")
     vault = TensorVault(parent=state.parameters)
     tracer = InstrumentedMiniMind(model, vault, body.model_id)
-    summary = tracer.run(ids, tokens, body.sampling.model_dump(), text=body.text)
+    with model_lock(state, body.model_id):
+        summary = tracer.run(ids, tokens, body.sampling.model_dump(), text=body.text)
+        summary.update(state.models.weight_state(body.model_id))
     state.publish_trace(summary, vault)
     return summary
 

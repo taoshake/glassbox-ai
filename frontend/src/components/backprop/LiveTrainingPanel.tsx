@@ -161,7 +161,7 @@ function TrainingConfig({ locked }: { locked: boolean }) {
       ...(custom ? { custom_text: customText } : { corpus_id: corpusId }),
       lr: number('lr'), batch_size: number('batch_size'), seq_len: number('seq_len'),
       total_steps: number('total_steps'), snapshot_interval: number('snapshot_interval'),
-      sample_prompt: prompt, snapshot_layer: number('snapshot_layer'),
+      sample_prompt: prompt, snapshot_layer: number('snapshot_layer') - 1,
     };
     void runCommand(() => extendedApi.createTrainingSession(body));
   }
@@ -169,7 +169,7 @@ function TrainingConfig({ locked }: { locked: boolean }) {
   return <form className="panel" onSubmit={submit}>
     <h3>训练会话配置 <small>Training Session</small></h3>
     <fieldset disabled={locked} className={styles.fields}>
-      <label>训练模型<select value={modelChoice} onChange={event => setModelChoice(event.target.value as ModelChoice)}>
+      <label>训练模型<select className={styles.modelSelect} value={modelChoice} onChange={event => setModelChoice(event.target.value as ModelChoice)}>
         <option value="minimind-micro">新建 minimind-micro</option><option value="minimind-lab">新建 minimind-lab</option>
         <option value="current" disabled={!activeModel}>复用当前模型{activeModel && ' · ' + activeModel.name}</option>
       </select></label>
@@ -184,7 +184,7 @@ function TrainingConfig({ locked }: { locked: boolean }) {
       <label>序列长度<input name="seq_len" type="number" min={2} max={typeof context === 'number' ? Math.min(context - 1, 512) : 512} defaultValue={16} required /></label>
       <label>总训练步数<input name="total_steps" type="number" min={1} max={10000} defaultValue={120} required /></label>
       <label>快照间隔（步）<input name="snapshot_interval" type="number" min={1} defaultValue={10} required /></label>
-      <label>快照层号（从 0 起）<input name="snapshot_layer" type="number" min={0} max={typeof layers === 'number' ? layers - 1 : undefined} defaultValue={0} required /></label>
+      <label>保存快照的层{typeof layers === 'number' ? `（1–${layers} 层）` : '（从第 1 层起）'}<input name="snapshot_layer" type="number" min={1} max={typeof layers === 'number' ? layers : undefined} defaultValue={1} required /></label>
       {custom && <label className={styles.wide}>自定义训练文本<textarea name="custom_text" rows={3} required placeholder="粘贴用于训练的语料" /></label>}
     </fieldset>
     {corpus && <p className={styles.corpus}><small>{corpus.name}</small>{corpus.text}</p>}
@@ -202,9 +202,21 @@ export function LiveTrainingPanel() {
   const { session, pending, error } = useTraining();
   const sessionId = session?.session_id;
   const health = useAppStore(state => state.health);
+  const openInference = useAppStore(state => state.openModelInference);
+  const refreshModels = useAppStore(state => state.refreshModels);
+  const modelName = useAppStore(state => state.models.find(model => model.model_id === session?.model_id)?.name);
+  const [opening, setOpening] = useState(false);
   const running = session?.status === 'running';
   const paused = session?.status === 'paused';
   const { transport, pollError } = useTrainingStream(sessionId, running && !pending);
+  const step = session?.latest?.step ?? 0;
+  useEffect(() => {
+    let active = true;
+    if (sessionId && step > 0 && !running) void refreshModels().catch(reason => {
+      if (active) useTraining.setState({error: '模型列表刷新失败：' + errorMessage(reason)});
+    });
+    return () => { active = false; };
+  }, [sessionId, step, running, refreshModels]);
   useEffect(() => {
     const stored = useTraining.getState();
     const version = commandVersion;
@@ -231,22 +243,37 @@ export function LiveTrainingPanel() {
   const device = session?.device;
   const deviceLabel = (device === 'cuda' || device === 'cuda:0') && health?.gpu_name ? health.gpu_name + ' · ' + device : device;
   const gpuTraining = session ? session.device.startsWith('cuda') : health?.cuda_available;
+  async function inspectTrainedModel() {
+    if (!session || !step || running || pending || opening) return;
+    setOpening(true);
+    try {
+      const prompt = session.config.sample_prompt;
+      await openInference(session.model_id, typeof prompt === 'string' ? prompt : undefined);
+    } catch (reason) {
+      useTraining.setState({ error: errorMessage(reason) });
+    } finally {
+      setOpening(false);
+    }
+  }
   return <div className={styles.layout}>
-    <TrainingConfig locked={pending || (running && !pollError)} />
+    <TrainingConfig locked={pending || opening || (running && !pollError)} />
     <section className="panel" aria-label="训练控制">
       <div className={styles.heading}><h3>训练控制 <small>Run Control</small></h3>
         {session && <span className="badge">{statusLabels[session.status]} · {deviceLabel}</span>}
       </div>
       {session && <p className={styles.sessionLine}>
         <strong>第 {session.latest?.step ?? 0} 步{typeof total === 'number' && ' / ' + total}</strong>
-        <span>模型 <code>{session.model_id}</code></span>
+        <span title={session.model_id}>模型 · {modelName ?? (typeof session.config.preset === 'string' ? session.config.preset : '本次训练模型')}</span>
       </p>}
       <div className={styles.actions}>
-        <button disabled={pending || !paused} onClick={() => advance(1)}>单步 (+1)</button>
-        <button disabled={pending || !paused} onClick={() => advance(10)}>快进 (+10)</button>
-        <button className="primary" disabled={pending || !paused} onClick={() => control('start')}>{gpuTraining ? '连续 GPU 训练 (Start)' : '连续训练 (Start)'}</button>
+        <button disabled={pending || opening || !paused} onClick={() => advance(1)}>单步 (+1)</button>
+        <button disabled={pending || opening || !paused} onClick={() => advance(10)}>快进 (+10)</button>
+        <button className="primary" disabled={pending || opening || !paused} onClick={() => control('start')}>{gpuTraining ? '连续 GPU 训练' : '连续训练'}</button>
         <button disabled={pending || !running} onClick={() => control('pause')}>暂停 (Pause)</button>
-        <button disabled={pending || (!paused && !running)} onClick={() => control('stop')}>停止 (Stop)</button>
+        <button disabled={pending || opening || (!paused && !running)} onClick={() => control('stop')}>停止 (Stop)</button>
+        {!!step && !running && <button type="button" className="primary" disabled={opening || pending} onClick={() => void inspectTrainedModel()}>
+          {opening ? '正在打开推理…' : '用刚训练的模型去推理 →'}
+        </button>}
       </div>
       <div role="status" className={styles.muted}>{pending ? '正在等待训练后端…' : session ? transport : '创建会话后可单步执行或连续训练。'}</div>
       {error && <div role="alert">{error}</div>}

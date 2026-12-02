@@ -1,5 +1,19 @@
 export interface View {zoom:number; left:number; top:number}
 export const initialView:View={zoom:1,left:0,top:0};
+/** Place ticks at visible cell centres, thinning them when they would overlap. */
+export function axisTicks(count: number, origin: number, zoom: number, pixels: number, spacing: number) {
+  const cell = pixels * zoom / count;
+  if (!count || pixels < 1) return [];
+  const stride = Math.max(1, Math.ceil(spacing / cell));
+  const first = Math.max(0, Math.ceil((origin * count - 0.5) / stride) * stride);
+  const ticks: {index: number; position: number; width: number}[] = [];
+  for (let index = first; index < count; index += stride) {
+    const position = (index + 0.5 - origin * count) * cell;
+    if (position >= pixels) break;
+    ticks.push({index, position, width: stride * cell});
+  }
+  return ticks;
+}
 const clamp=(value:number,low:number,high:number)=>Math.min(high,Math.max(low,value));
 export function limitView(view:View):View { const max=1-1/view.zoom;return {...view,left:clamp(view.left,0,max),top:clamp(view.top,0,max)}; }
 export function zoomAt(view:View,x:number,y:number,factor:number):View { const zoom=clamp(view.zoom*factor,1,80),delta=1/view.zoom-1/zoom;return limitView({zoom,left:view.left+x*delta,top:view.top+y*delta}); }

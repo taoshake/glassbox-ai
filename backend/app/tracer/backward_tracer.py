@@ -31,8 +31,18 @@ def traced_modules(model):
     yield 'lm_head', None, 'lm_head', model.lm_head
 
 
-def instrument(stack, module, record):
+HIDDEN_AXES = ('batch', 'token', 'hidden')
+LOGIT_AXES = ('batch', 'token', 'vocab')
+TOKEN_AXES = ('batch', 'token')
+
+
+def instrument(stack, module, path, block, record, save_forward):
+    input_axes = TOKEN_AXES if block == 'embed_tokens' else HIDDEN_AXES
+    output_axes = LOGIT_AXES if block == 'lm_head' else HIDDEN_AXES
+
     def before(_, args):
+        record['forward_input'] = save_forward(f'{path}:input', args[0], input_axes,
+                                               'input' if block == 'embed_tokens' else 'activation')
         if args[0].requires_grad:
             branch = args[0].clone()
             branch.retain_grad()
@@ -41,6 +51,9 @@ def instrument(stack, module, record):
 
     def after(_, args, output):
         value = output[0] if isinstance(output, tuple) else output
+        # Capture here: MiniMind adds the residual to the attention result in place.
+        record['forward_output'] = save_forward(f'{path}:output', value, output_axes,
+                                                'logits' if block == 'lm_head' else 'activation')
         value.retain_grad()
         record['output'] = value
         return (value.clone(), *output[1:]) if isinstance(output, tuple) else value
@@ -55,7 +68,9 @@ def run_backward(state, body):
         model = deepcopy(original).train()
         summary, vault = trace_step(state, model, body)
         if body.apply_update:
+            state.parameters.freeze_parameter_snapshots(f'{body.model_id}:')
             original.load_state_dict(model.state_dict())
+            state.models.record_update(body.model_id)
             state.parameters.invalidate_parameters(f'{body.model_id}:')
     state.publish_vault(summary['backward_id'], vault)
     return summary
@@ -68,19 +83,30 @@ def trace_step(state, model, body):
     owner = f'bwd_{uuid4().hex}'
     vault, tensors = TensorVault(), {}
 
-    def save(name, value, role='gradient'):
+    def save(name, value, role='gradient', axes=None):
         tensor_id = f'{owner}:{name}'
-        axes = {0: [], 1: ['feature'], 2: ['row', 'column'], 3: ['batch', 'token', 'feature']}[value.ndim]
+        if axes is None:
+            axes = {0: [], 1: ['feature'], 2: ['row', 'column'], 3: ['batch', 'token', 'feature']}[value.ndim]
         vault.add(tensor_id, value, name, axes, role)
         tensors[tensor_id] = vault.meta(tensor_id)
         return tensor_id
+
+    forward_refs = {}
+
+    def save_forward(name, value, axes, role):
+        # Adjacent modules often consume the previous module's exact output. Keep
+        # the object and its mutation version so an updated value gets a new ref.
+        key = (value, value._version, axes, role)
+        if key not in forward_refs:
+            forward_refs[key] = save(f'forward:{name}', value, role, axes)
+        return forward_refs[key]
 
     model.zero_grad(set_to_none=True)
     modules = list(traced_modules(model))
     records = {path: {} for path, *_ in modules}
     with ExitStack() as stack:
-        for path, _, _, module in modules:
-            instrument(stack, module, records[path])
+        for path, _, block, module in modules:
+            instrument(stack, module, path, block, records[path], save_forward)
         result = model(ids, labels=ids)
         losses = functional.cross_entropy(result.logits[0, :-1].detach(), ids[0, 1:], reduction='none')
         ce = result.loss
@@ -94,23 +120,24 @@ def trace_step(state, model, body):
            for name, weight in named.items() if weight.requires_grad}
     ops = []
 
-    def node(path, layer, block, label, grad_out, grad_in, params, formula):
+    def node(path, layer, block, label, grad_out, grad_in, params, formula, forward_in, forward_out):
         ops.append(dict(op_index=len(ops), op_id=path, name=label, layer_idx=layer, block=block,
                         formula_latex=formula, zh_explain=f'沿{label}回传损失梯度。',
-                        grad_output_tensor_id=grad_out, grad_input_tensor_id=grad_in, param_grads=params))
+                        grad_output_tensor_id=grad_out, grad_input_tensor_id=grad_in, param_grads=params,
+                        forward_input_tensor_id=forward_in, forward_output_tensor_id=forward_out))
 
-    logits_grad = save('loss:logits', result.logits.grad)
+    logits_grad = save('loss:logits', result.logits.grad, axes=LOGIT_AXES)
     node('loss.cross_entropy', None, 'loss', '交叉熵 (Cross Entropy)', save('loss:seed', torch.ones_like(ce)),
-         logits_grad, [], r'(p-y)/N')
+         logits_grad, [], r'(p-y)/N', records['lm_head']['forward_output'], save('forward:cross_entropy', ce, 'activation'))
     labels = dict(mlp='前馈网络', self_attn='自注意力', input_ln='输入归一化', post_ln='注意力后归一化',
                   final_norm='最终归一化', lm_head='词表投影', embed_tokens='词嵌入')
     for path, layer, block, module in reversed(modules):
         record = records[path]
         node(path, layer, block, f'{labels[block]} ({block})',
-             logits_grad if block == 'lm_head' else save(f'{path}:out', record['output'].grad),
-             save(f'{path}:in', record['input'].grad) if 'input' in record else None,
+             logits_grad if block == 'lm_head' else save(f'{path}:out', record['output'].grad, axes=HIDDEN_AXES),
+             save(f'{path}:in', record['input'].grad, axes=HIDDEN_AXES) if 'input' in record else None,
              [raw[canonical[id(weight)]] for weight in module.parameters() if weight.requires_grad],
-             r'\nabla_x L=J_f(x)^T\nabla_y L')
+             r'\nabla_x L=J_f(x)^T\nabla_y L', record['forward_input'], record['forward_output'])
 
     before = torch.nn.utils.clip_grad_norm_(model.parameters(), body.grad_clip, error_if_nonfinite=True).item()
     after = torch.stack([weight.grad.norm() for weight in named.values() if weight.requires_grad]).norm().item()

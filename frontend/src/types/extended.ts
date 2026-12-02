@@ -166,6 +166,8 @@ export interface BackwardOpRecord {
   block: string;
   formula_latex: string;
   zh_explain: string;
+  forward_input_tensor_id?: string;
+  forward_output_tensor_id?: string;
   grad_output_tensor_id: string;
   grad_input_tensor_id: string | null;
   param_grads: ParamGradSummary[];
@@ -327,6 +329,7 @@ export interface ActivationPatchingResult {
   corrupted_tokens: Token[];
   target_token: { id: number; display: string; token?: string | null };
   contrast_token_id: number;
+  contrast_token?: { id: number; display: string; token?: string | null };
   metric: 'logit_diff' | 'logit';
   baseline_clean_score: number;
   baseline_corrupted_score: number;

@@ -58,6 +58,8 @@ def test_causal_patch(env, different):
         effects = np.asarray(result[key])
         assert effects.shape == shape
         assert np.any(effects != 0) if different else np.all(effects == 0)
+    assert result['contrast_token']['id'] == result['contrast_token_id']
+    assert result['contrast_token']['display']
     assert result['residual_effects'][-1][-1] == pytest.approx(result['baseline_clean_score']-result['baseline_corrupted_score'], abs=1e-6)
 
 

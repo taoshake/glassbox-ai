@@ -1,0 +1,11 @@
+.matrix { display: grid; grid-template-columns: auto minmax(0,1fr); margin-block: 9px; }
+.matrix > :global(.heat-stage) { grid-column: 2; grid-row: 2; margin: 0; }
+.columns { position: relative; grid-column: 2; grid-row: 1; height: 25px; overflow: hidden; }
+.rows { position: relative; grid-column: 1; grid-row: 2; width: clamp(44px,7vw,76px); overflow: hidden; }
+.columns span, .rows span { position: absolute; overflow: hidden; color: var(--ink); font-size: 12px; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+.columns span { bottom: 2px; text-align: center; }
+.rows span { right: 5px; max-width: calc(100% - 5px); transform: translateY(-50%); }
+.readout { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding-block: 3px; }
+.readout strong { color: var(--ink); font-family: var(--mono); overflow-wrap: anywhere; }
+.probabilityKey { display: inline-flex; align-items: center; gap: 6px; }
+.probabilityKey i { width: 66px; height: 8px; border-radius: 4px; }

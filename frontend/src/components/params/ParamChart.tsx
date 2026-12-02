@@ -18,7 +18,7 @@ export function ParamChart({ option, label, onDataClick }: ParamChartProps) {
 
   useEffect(() => {
     const element = host.current!;
-    const chart = init(element, 'dark', { width: Math.max(1, element.clientWidth) });
+    const chart = init(element, undefined, { width: Math.max(1, element.clientWidth) });
     instance.current = chart;
     const resize = () => {
       if (element.clientWidth && element.clientHeight) chart.resize();
@@ -38,8 +38,8 @@ export function ParamChart({ option, label, onDataClick }: ParamChartProps) {
     instance.current?.setOption({
       animation: false,
       backgroundColor: 'transparent',
-      color: ['#79e3c8', '#e8ae77', '#87a8f2', '#e0a1bd', '#9dc98e'],
-      textStyle: { color: '#c5d3df', fontFamily: 'system-ui, sans-serif' },
+      color: ['#6351bc', '#aa641d', '#466eaa', '#bb526b', '#8065a8'],
+      textStyle: { color: '#45455c', fontFamily: 'system-ui, sans-serif' },
       ...option,
     }, { notMerge: true });
   }, [option]);

@@ -1,10 +1,16 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Contract(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False, extra="allow")
+
+
+class WeightState(Contract):
+    weight_origin: Literal["random", "checkpoint"] | None = None
+    training_steps: int | None = Field(default=None, ge=0)
+    trained_corpus: str | None = None
 
 
 class RequestBody(BaseModel):
