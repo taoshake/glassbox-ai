@@ -1,19 +1,28 @@
 # GlassBox AI — 大模型底层原理「全数值·逐运算·参数级」可视化显微镜
 
-一个偏大型、工程化的大模型底层原理交互式可视化与解剖工作室，基于 **PyTorch CUDA 12.8 (RTX 5070 Ti) + FastAPI 二进制流 + React 19 / TypeScript / WebGL2 `R32F` / Three.js R3F / React Flow / ECharts / KaTeX** 构建。
+输入一句话，看一个小语言模型怎样把词变成向量、用注意力查找上下文，再给下一个词打分。你可以点开三维模型中的一层，选中一个注意力头，核对某个输出值的每一项贡献。训练视图沿同一台模型展示损失、反向梯度与参数更新。所有读数来自本机的 PyTorch 计算。
 
-## 快速启动（Windows 一键启动）
+![选中注意力头后，查询、键和值汇入该头，输出送向多头投影](docs/acceptance/optical-structure/09-head-closeup.png)
 
-**发行版**：完整解压交接 ZIP，双击 `GlassBoxAI/GlassBoxAI.exe`。包内附带生产界面、后端和私有 Python/PyTorch，默认使用本机窗口。系统条件见 [桌面说明](desktop/README.md)。
+## 从源码启动（Windows）
 
-**美术接手**：从 [美术与二次开发交接](docs/ART_HANDOFF.md) 开始。文档包含设计理由、场景/材质文件地图、插画提示词位置和仅更新桌面界面的操作步骤。
+准备好 Git、64 位 Python 3.12 和 Node.js 24（含 npm）。以下命令在 PowerShell 执行，使用 CPU 即可完成首次推理。模型按固定随机种子在本地初始化，示例所用的分词器已随仓库提供。
 
-**源码开发模式**：配置 Python 与前端依赖后，使用下方启动器。
+```powershell
+git clone https://github.com/taoshake/glassbox-ai.git
+cd glassbox-ai
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm.cmd --prefix frontend ci
+.\start.bat
+```
 
-直接双击根目录的 **`start.bat`**，脚本会自动：
-1. 启动 FastAPI 后端计算与追踪引擎（`http://127.0.0.1:8000`）；
-2. 启动 Vite 前端可视化工作台（`http://127.0.0.1:5173`）；
-3. 待 `/api/health` 与代理就绪后自动在默认浏览器中打开。
+启动器会打开后端和前端窗口，然后在浏览器进入 `http://127.0.0.1:5173`。下次使用可直接双击 `start.bat`。如需使用支持 CUDA 12.8 的 NVIDIA 显卡，可在新虚拟环境按[开发环境说明](docs/ART_HANDOFF.md#前后端联调与重新出包)安装 GPU 版依赖。
+
+**第一次试用**　在「推理过程」运行「我爱数学」，打开「第 1 层」，点「注意力头 3」。沿箭头找到它的三个输入，再点「查看本次计算与数值」→「逐格数值回放」，核对它怎样把其他位置的信息加权求和。默认模型尚未训练，预测出的词可能不通顺。[图文演示](docs/acceptance/optical-structure/README.md)
+
+构建 Windows 桌面程序请看[桌面说明](desktop/README.md)；修改插画、三维部件和教学界面请看[美术与二次开发交接](docs/ART_HANDOFF.md)。
 
 ## 七大核心工作台
 
@@ -30,7 +39,7 @@
 ## 开发与测试命令
 
 ```powershell
-# 后端全量测试（CPU + CUDA，82 项）
+# 后端测试
 .venv\Scripts\python.exe -m pytest backend/tests -v
 
 # 前端类型检查、单元测试与生产构建
@@ -43,3 +52,7 @@ npm --prefix frontend run build
 - [系统总体架构](docs/ARCHITECTURE.md)
 - [前后端 REST / 二进制协议契约](docs/API_CONTRACT.md)
 - [工程规范](AGENTS.md)
+
+## 开源许可
+
+GlassBox AI 的原创代码、文档和项目插画采用 Apache License 2.0，允许在遵守许可证和署名要求的前提下使用、修改、再分发及商用。MiniMind 参考代码与分词器、WebView2 SDK 等第三方组件保留各自的许可证。[项目许可证](LICENSE) · [第三方来源与声明](NOTICE)

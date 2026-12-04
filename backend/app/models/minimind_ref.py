@@ -1,7 +1,7 @@
-"""Uninstrumented MiniMind, mirrored from reference/minimind/model_minimind.py.
+"""GlassBox AI adaptation of MiniMind by jingyaogong and contributors (Apache-2.0).
 
-Keep the parameter names, initialization order, forward and generation arithmetic
-in sync with that independent baseline so existing checkpoints are interchangeable.
+The local version of reference/minimind/model_minimind.py translates the sampling
+temperature error to Chinese. See reference/minimind/LICENSE for the upstream license.
 """
 
 import math, torch, torch.nn.functional as F

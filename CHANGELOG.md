@@ -26,6 +26,15 @@
 
 ## 变更历史（最新在最前）
 
+## [2026-12-04 16:32] 开放 GlassBox AI 源码，补齐许可与首次运行说明
+- **执行 AI**：Codex
+- **Git Commit**：见本条变更所在提交。
+- **改动目的**：让公众从 GitHub 克隆项目后，可以在自己的电脑上使用、学习和二次开发。
+- **核心变更**：原创部分采用 Apache-2.0。随库保留 MiniMind 授权及归属、Microsoft WebView2 SDK 声明。README 提供 Windows CPU 安装步骤和首个注意力实验。新构建的桌面应用及源码交接包收集项目许可证与声明。
+- **关键文件**：`LICENSE`、`NOTICE`、`reference/minimind/LICENSE`、`README.md`、`backend/app/models/minimind_ref.py`（镜像来源说明）、`desktop/stage_app.py`、`tools/package_handoff.py` 及 [阶段任务书](docs/PHASE_13_SPEC.md)。
+- **验证结果**：MiniMind 三个参考文件与上游固定版本逐字节一致。已验证 README 的本地链接、源码打包清单及桌面暂存目录的声明文件。CPU 离线示例得到 3 个词元、87 步。后端 82 项和前端 169 项测试通过，前端类型检查及生产构建通过。
+- **交接与运行注意**：开源仓库为 `taoshake/glassbox-ai`，主分支为 `master`。本次后端修改仅涉及文档字符串，API 和计算行为保持一致，本地 `:8000` 服务无需重启。
+
 ## [2026-12-04 16:12] 整机与训练层的光学部件重绘、方向聚焦和手机标注
 - **执行 AI**：Codex
 - **Git Commit**：`uncommitted`

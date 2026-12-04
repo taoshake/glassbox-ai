@@ -12,7 +12,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = "GlassBoxAI-Handoff"
-ROOT_FILES = {"AGENTS.md", "CHANGELOG.md", "README.md", ".gitignore", "start.bat"}
+ROOT_FILES = {"AGENTS.md", "CHANGELOG.md", "LICENSE", "NOTICE", "README.md", ".gitignore", "start.bat"}
 SOURCE_DIRS = {"backend", "frontend", "reference", "docs", "desktop", "tools"}
 EXCLUDED = {".git", ".venv", "__pycache__", ".pytest_cache", "node_modules", "dist", ".vite",
             "obj", ".cache", "checkpoints", "release", ".mypy_cache"}

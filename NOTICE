@@ -1,0 +1,23 @@
+GlassBox AI
+Copyright 2026 taoshake and GlassBox AI contributors
+
+GlassBox AI's original code, documentation and project artwork are released
+under the Apache License, Version 2.0. Third-party works retain their own
+licenses and notices.
+
+MiniMind by jingyaogong and contributors
+  reference/minimind/model_minimind.py, tokenizer.json and
+  tokenizer_config.json come from the model directory of
+  https://github.com/jingyaogong/minimind/tree/96de8920ad12d888fb5c1c8ab4a42065f4c2ed98
+  and are distributed with the upstream license in reference/minimind/LICENSE.
+  backend/app/models/minimind_ref.py is the GlassBox AI adaptation of
+  model_minimind.py, with a localized sampling error message.
+
+Microsoft WebView2 SDK 1.0.2535.41
+  The SDK binaries and package metadata are accompanied by Microsoft's
+  LICENSE.txt and NOTICE.txt in desktop/vendor/WebView2 (webview2 in a
+  packaged Windows application).
+
+Third-party Python and JavaScript dependencies retain the licenses supplied
+by their respective publishers. Windows builds include Python package
+metadata and a THIRD_PARTY_FRONTEND.txt with frontend dependency notices.

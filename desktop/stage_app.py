@@ -29,6 +29,8 @@ def stage(root: Path, destination: Path):
     src = root / "desktop"
     for relative in ["backend/app", "frontend/dist", "reference/minimind"]:
         copytree(root / relative, destination / relative, ignore=ignore_patterns("__pycache__", "*.pyc"))
+    for notice in ("LICENSE", "NOTICE"):
+        copy2(root / notice, destination / notice)
     copytree(src / "vendor/WebView2", destination / "webview2")
     (destination / "desktop").mkdir()
     copy2(src / "server.py", destination / "desktop/server.py")
