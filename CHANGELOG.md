@@ -26,6 +26,18 @@
 
 ## 变更历史（最新在最前）
 
+## [2026-12-04 16:12] 整机与训练层的光学部件重绘、方向聚焦和手机标注
+- **执行 AI**：Codex
+- **Git Commit**：`uncommitted`
+- **改动目的**：延续 Antigravity 的玻璃插画方向，使新手能从整机轮廓辨出各层，打开后看清所选部件从哪里接收输入、往哪里送出结果。
+- **核心变更**：
+  - **前端**：推理和训练共用 28 种程序化造型变体。卷边透明层罩中可见头部镜群和门控或专家舱。新增本地反射、局部阴影、亮暗画布和可中断的相机过渡。点选部件时按已有接线突出上下游，减少动态时使用静态箭头。MoE 未调用专家保持静止，训练梯度和参数回写按其各自的方向接线。
+  - **后端**：无变更。沿用当前记录与 API 契约。
+  - **文档/测试**：阶段十二任务书、美术接手地图、教学参考来源及同视角实拍。增加六项接线测试和两项近景/小屏标注测试。
+- **关键文件**：`StructureCanvas.tsx`、`StructureCamera.tsx`、`OpticalStudio.tsx`、`OpticalCassette.tsx`、`opticalForms.ts`、`StructureParts.tsx`、`focusPaths.ts`、`StructureWires.tsx`；相关文档见 [PHASE_12_SPEC](docs/PHASE_12_SPEC.md)、[设计参考和实拍](docs/acceptance/optical-structure/) 与 [ART_HANDOFF](docs/ART_HANDOFF.md)。
+- **验证结果**：前端 typecheck、Vitest 19 个文件共 169 个用例、生产构建全部通过。Vite 保留大型共享分块的体积提示。浏览器实测稠密与 MoE、反向传播、网格拾取与按原坐标下钻，复核 390 像素窄屏、系统减少动态和 WebGL 降级。
+- **交接与运行注意**：实测前启动原先空闲的 `:5173` 与 `:8000`。已将同一前端生产构建刷新到 `release/GlassBoxAI-Handoff/GlassBoxAI`。模型部件在 Three.js 本机生成，形态与材质可在源码中直接编辑。后端无需重启。
+
 ## [2026-12-02 20:26] 全站光学玻璃插画、分模块原理解读体系、3D 质感与界面精修（并同步刷新桌面版）
 - **执行 AI**：Antigravity（全程独立完成，未调用 Codex）
 - **Git Commit**：见本条提交记录（同步归档前序未提交的 Codex 阶段 9–11 源码与本轮美术/文案/界面升级）

@@ -12,22 +12,28 @@
   background: var(--surface-soft); border-bottom: 1px solid var(--line);
 }
 .toolbar button { gap: 5px; padding: 3px 7px; font-size: 12px; }
+.controls button[aria-pressed=true] { color: #443978; background: #e7e2f5; border-color: #bdb1db; }
 .controls { display: inline-flex; gap: 5px; margin-left: auto; }
 .stage {
   position: relative;
-  height: clamp(320px, 46vh, 470px);
+  height: clamp(305px, 42vh, 420px);
   overflow: hidden;
-  background: radial-gradient(ellipse 85% 70% at 50% 20%, #ffffff 0%, #f6f5fa 72%, #efecf6 100%);
+  background: radial-gradient(ellipse 68% 66% at 56% 29%, #fffcf5 0%, #f7f2ea 65%, transparent 100%),
+              linear-gradient(153deg,#e9e7e8 0%,#eee7dd 62%,#e5e4ec 100%);
   touch-action: none;
   cursor: grab;
 }
 .stage:active { cursor: grabbing; }
+.canvasPanel[data-palette=night] .stage {
+  background: radial-gradient(ellipse at 50% 40%, #38445e, #222b41 58%, #161b2c);
+}
 .labels, .labels svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.labels line { visibility: hidden; stroke: #847b9c; stroke-width: 1; opacity: .82; }
+.labels line { visibility: hidden; stroke: #7d7484; stroke-width: 1; opacity: .75; }
+.labels line[data-picked=true] { stroke: #553899; stroke-width: 1.7; opacity: 1; }
 .labels button {
   position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: auto;
-  padding: 2px 7px; color: #433c5d; background: rgb(255 255 255 / 92%); backdrop-filter: blur(6px);
-  border: 1px solid #cdc8df; border-radius: 6px;
+  padding: 2px 7px; color: #433c51; background: rgb(255 253 249 / 95%);
+  border: 1px solid #cec5bc; border-radius: 4px;
   font: 580 11px/1.45 system-ui, 'Microsoft YaHei UI', sans-serif;
   white-space: nowrap; box-shadow: 0 2px 6px rgb(52 37 84 / 9%);
 }
@@ -37,16 +43,29 @@
   background: rgb(241 236 255 / 96%);
   box-shadow: 0 2px 8px rgb(80 67 189 / 16%);
 }
+.labels button[data-picked=true] { background: #45376c; border-color: #45376c; color: #fff; }
+.canvasPanel[data-palette=night] .labels line { stroke: #c0c9de; }
+.canvasPanel[data-palette=night] .labels line[data-picked=true] { stroke: #ebd4ff; }
+.canvasPanel[data-palette=night] .labels button { color: #f3f2ff; background: rgb(37 43 63 / 96%); border-color: #747c98; }
+.canvasPanel[data-palette=night] .labels button[data-picked=true] { color: #251e3a; background: #ecdcfe; border-color: #ffefff; }
+.labels button:hover { border-color: #7558ae; }
 .footer { justify-content: flex-start; gap: 6px 14px; flex-wrap: wrap; padding: 5px 10px; border-top: 1px solid var(--line); }
 .footer span, .footer small { color: var(--muted); font-size: 11px; }
 .footer span { gap: 5px; }
 .footer small { margin-left: auto; }
 .footer i { width: 9px; height: 9px; border-radius: 3px; }
 .footer i.skip { width: 16px; height: 0; border-top: 2px dashed #b47249; border-radius: 0; }
+.footer i.incoming, .footer i.outgoing {
+  width: 13px; height: 7px; border-radius: 0; background: #267985;
+  clip-path: polygon(0 34%,60% 34%,60% 0,100% 50%,60% 100%,60% 66%,0 66%);
+}
+.footer i.incoming { background: #237ca6; }
+.footer i.outgoing { background: #6e49a8; }
 .fallback { display: grid; justify-items: start; gap: 6px; padding: 16px; color: var(--muted); }
 .fallback strong { color: var(--ink); }
 @media (max-width: 650px) {
   .stage { min-height: clamp(220px, 34vh, 300px); height: clamp(220px, 34vh, 300px); }
   .toolbar { padding: 5px 8px; }
+  .controls { flex-wrap: wrap; }
   .footer { gap: 4px 8px; }
 }

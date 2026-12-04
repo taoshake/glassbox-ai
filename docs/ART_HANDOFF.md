@@ -62,13 +62,16 @@ powershell -ExecutionPolicy Bypass -File .\desktop\build.ps1 -OutputDirectory .\
 | --- | --- |
 | 全局颜色、字级、表格、导航和移动端间距 | `frontend/src/index.css` 的 `--ink`、`--muted`、`--accent`、`--panel`、`--line`；`App.tsx` 负责页面外壳 |
 | 两幅课程插画与品牌标识 | `frontend/src/assets/illustrations/` 含原用图和 `ARTWORK.md` 生成提示词；课程封面是 `components/common/LessonHero*`；品牌标识是 `frontend/public/glassbox.svg` 和 `desktop/GlassBoxAI.ico` |
-| 整机、层壳、选择态、镜头与材质 | `frontend/src/components/macro/StructureCanvas.tsx`、`StructureParts.tsx`、`structureSpace.ts`；`StructureWires.tsx` 管理连线，`SceneLabels.tsx` 与 `labelPlacement.ts` 管理文字定位 |
+| 整机与材质 | `frontend/src/components/macro/opticalForms.ts` 定义部件轮廓，`StructureParts.tsx` 设置材质及层内实例，`OpticalCassette.tsx` 制作卷边玻璃罩、舱座和铰链，`OpticalStudio.tsx` 布置反射、投影与底座 |
+| 点选、镜头和标注 | 同目录的 `StructureCanvas.tsx` 编排场景和标签，`StructureCamera.tsx`、`structureSpace.ts` 管理取景。`focusPaths.ts` 与 `StructureWires.tsx` 处理流向、选中关系与减弱动态，`SceneLabels.tsx` 与 `labelPlacement.ts` 处理投影和避让 |
 | 训练三维阶段、损失和优化器部件、侧栏布局 | `frontend/src/components/backprop/TrainingMachine.tsx`、`TrainingMachine.module.css`、`trainingStructure.ts`。与推理共用结构画布；读取模块/损失/更新详情分别见 `TrainingReadouts.tsx` 与 `AdamWInspector.tsx` |
 | 层内词元网络、矩阵定位和数字抽屉 | `components/micro/InferenceLayerNetwork*`、`components/backprop/TrainingLayerNetwork*`、`components/common/VectorMatrixMap*`、`components/micro/OperationStage*`（均在 `frontend/src/` 下） |
 | 二维流程图、逐格三维演示、精确热图 | `frontend/src/components/common/LessonGraph*`、`components/micro/replay/`、`components/webgl/` |
 | 桌面外框、启动状态、图标与发行资源 | `desktop/GlassBoxAI.cs`、`GlassBoxAI.ico`、`make-icon.ps1`、`desktop/README.md`。仓库中可编辑的三维模型是 Three.js 程序化几何。 |
 
 暖白背景和靛蓝强调色用于阅读；珊瑚、琥珀和紫色用于区分分支。每种关键状态还有形状、箭头、文字或纹理。负无穷掩码、实测零值、未执行专家和未开始训练是四种不同的状态。替换材质、字体或图标时保留这些区别。相机取景、触摸拾取与 DOM 投影标签要一起调整，保证点到的图形仍通向相同部件。
+
+本轮的建模以新手在小屏上能否分辨部件为尺度。查询透镜、键的梳齿、值的棱镜和注意力头在轮廓上可区分；训练损失与 AdamW 仍在同一台模型里。浅色为默认，在画布工具栏可切到深色。两种光照环境与反射均在本地生成，源码和桌面发行版使用同一套几何。接手时可从[原作与设计取舍](acceptance/optical-structure/SOURCES.md)入手，对照同目录里的实拍调整模型。
 
 ## 数据与程序边界
 

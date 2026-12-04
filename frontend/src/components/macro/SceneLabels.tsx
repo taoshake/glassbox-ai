@@ -10,6 +10,7 @@ export interface SceneLabel {
   text: string;
   position: Point3;
   active?: boolean;
+  lift?: number;
 }
 
 interface Props {
@@ -40,7 +41,7 @@ export function LabelProjector({labels, overlay}: Props) {
       if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1 || Math.abs(point.z) > 1) return null;
       const element = root.children[index + 1] as HTMLElement;
       return {x: (point.x + 1) * size.width / 2, y: (1 - point.y) * size.height / 2,
-        width: element.offsetWidth, height: element.offsetHeight};
+        width: element.offsetWidth, height: element.offsetHeight, lift: label.lift};
     });
     const boxes = placeLabels(anchors, size.width, size.height);
     boxes.forEach((box, index) => {

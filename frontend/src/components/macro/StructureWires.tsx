@@ -1,91 +1,132 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { useThree, type ThreeEvent } from '@react-three/fiber';
-import { Color, CubicBezierCurve3, InstancedMesh, Object3D, Vector3 } from 'three';
-import type { Point3 } from './cityLayout';
-import type { StructureEdge } from './structureTypes';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Color, InstancedMesh, LineCurve3, Object3D, Vector3, type Curve } from 'three';
+import { cueFraction, directionCues, outerRail, relationTo, wireCurve, wireStyle, type DirectionCue, type Wire } from './focusPaths';
 import type { Cassette } from './structureSpace';
 
-interface Segment { a: Vector3; b: Vector3; radius: number; color: string; targetId: string }
-interface Wire { from: Point3; to: Point3; targetId: string; kind: StructureEdge['kind']; muted?: boolean; active?: boolean }
-const segmentUp = new Vector3(0,1,0);
+interface Segment { a: Vector3; b: Vector3; wireIndex: number }
+const segmentUp = new Vector3(0, 1, 0);
+const ignorePick = () => {};
 
-/** All data links live in one pair of instanced meshes, even for many heads. */
-export function StructureWires({wires, onPick}: {wires: Wire[]; onPick: (id: string) => void}) {
+/** Static arrows remain readable after this short direction cue has finished. */
+function DirectionMarkers({curves, cues, dark}: {curves: Curve<Vector3>[]; cues: DirectionCue[]; dark: boolean}) {
+  const mesh = useRef<InstancedMesh>(null);
+  const start = useRef<number | null>(null);
+  const marker = useMemo(() => new Object3D(), []);
+  const twoPasses = cues.some(c => c.direction === 'incoming') && cues.some(c => c.direction === 'outgoing');
+  const invalidate = useThree(s => s.invalidate);
+  useLayoutEffect(() => {
+    start.current = performance.now();
+    if (mesh.current) mesh.current.count = 0;
+    invalidate();
+  }, [cues, invalidate]);
+  useFrame(() => {
+    if (start.current === null || !mesh.current) return;
+    const progress = (performance.now() - start.current) / (twoPasses ? 1120 : 640);
+    let count = 0;
+    for (const cue of cues) {
+      const t = cueFraction(progress, cue.direction, twoPasses);
+      if (t === null) continue;
+      curves[cue.index].getPoint(t, marker.position);
+      marker.updateMatrix();
+      mesh.current.setMatrixAt(count++, marker.matrix);
+    }
+    mesh.current.count = count;
+    mesh.current.instanceMatrix.needsUpdate = true;
+    if (progress < 1) invalidate();
+    else start.current = null;
+  });
+  return <instancedMesh ref={mesh} args={[undefined, undefined, cues.length]} raycast={ignorePick} frustumCulled={false}>
+    <sphereGeometry args={[.069, 10, 7]}/>
+    <meshBasicMaterial color={dark ? '#fff5cc' : '#38284c'} toneMapped={false}/>
+  </instancedMesh>;
+}
+
+interface Props {
+  wires: Wire[];
+  onPick: (id: string) => void;
+  selectedId?: string | null;
+  dark?: boolean;
+  reducedMotion?: boolean;
+}
+
+/** All links share two draw calls. Selection recolors the existing topology. */
+export function StructureWires({wires, onPick, selectedId = null, dark = false, reducedMotion = false}: Props) {
   const tubes = useRef<InstancedMesh>(null);
   const tips = useRef<InstancedMesh>(null);
-  const invalidate = useThree(s=>s.invalidate);
+  const invalidate = useThree(s => s.invalidate);
   const geometry = useMemo(() => {
     const pipes: Segment[] = [], arrows: Segment[] = [];
-    for (const wire of wires) {
-      const a = new Vector3(...wire.from), b = new Vector3(...wire.to);
-      const skip = wire.kind === 'residual';
-      const updating = wire.kind === 'update';
-      const color = wire.muted ? '#c4c1ce' : skip ? '#b35e28' : updating ? '#247689' :
-        wire.kind === 'gradient' ? '#8e4fbb' : wire.active ? '#5542b0' : wire.kind === 'route' ? '#ab6c32' : '#78769e';
-      const lift = updating ? 1.28 : skip ? .97 : 0;
-      const side = updating ? 2.5 : skip ? -1.15 : 0;
-      const span = b.x-a.x;
-      const curve = new CubicBezierCurve3(a,new Vector3(a.x+span*.42,a.y+lift,a.z+side),
-        new Vector3(b.x-span*.42,b.y+lift,b.z+side),b);
-      const samples = curve.getPoints(18);
-      for(let i=1;i<samples.length;i++) {
-        if((wire.muted || skip) && i > 2 && i < samples.length-3 && i % 3 === 0) continue;
-        pipes.push({a:samples[i-1], b:samples[i],radius:wire.active ? .042 : skip ? .033 : .022,color,targetId:wire.targetId});
+    const curves = wires.map(wireCurve);
+    curves.forEach((curve, wireIndex) => {
+      const wire = wires[wireIndex];
+      const residual = wire.kind === 'residual';
+      const points = curve.getPoints(curve instanceof LineCurve3 && !wire.muted ? 1 : 18);
+      for (let i = 1; i < points.length; i++) {
+        if ((wire.muted || residual) && i > 2 && i < points.length - 3 && i % 3 === 0) continue;
+        pipes.push({a: points[i - 1], b: points[i], wireIndex});
       }
-      const t = skip ? .54 : .64;
+      const t = residual ? .54 : .62;
       const middle = curve.getPoint(t), tangent = curve.getTangent(t);
-      arrows.push({a:middle.clone().addScaledVector(tangent,-.105), b:middle.clone().addScaledVector(tangent,.105),radius:skip ? .092 : .077,color,targetId:wire.targetId});
-      if (skip) {
-        const incoming = curve.getTangent(1);
-        // The residual junction has a finite housing. Put the tip against its
-        // outer face and keep the last section continuous into the plus sign.
-        arrows.push({a:b.clone().addScaledVector(incoming,-.42), b:b.clone().addScaledVector(incoming,-.19),
-          radius:.09,color,targetId:wire.targetId});
+      arrows.push({a: middle.clone().addScaledVector(tangent, -.105), b: middle.clone().addScaledVector(tangent, .105), wireIndex});
+      if (residual || outerRail(wire)) {
+        const landing = curve.getPoint(1), incoming = curve.getTangent(1);
+        arrows.push({a: landing.clone().addScaledVector(incoming, -.43),
+          b: landing.clone().addScaledVector(incoming, -.19), wireIndex});
       }
-    }
-    return {pipes, arrows};
+    });
+    return {pipes, arrows, curves};
   }, [wires]);
-  useLayoutEffect(()=>{
-    const obj = new Object3D(), direction = new Vector3(), color = new Color();
-    for(const [mesh, segments] of [[tubes.current, geometry.pipes], [tips.current, geometry.arrows]] as const) {
-      if(!mesh) continue;
-      segments.forEach(({a,b,radius,color:tint},i)=>{
-        direction.subVectors(b,a);
-        obj.position.addVectors(a,b).multiplyScalar(.5);
-        obj.scale.set(radius, direction.length(), radius);
-        obj.quaternion.setFromUnitVectors(segmentUp,direction.normalize());
-        obj.updateMatrix();
-        mesh.setMatrixAt(i,obj.matrix);
-        mesh.setColorAt(i,color.set(tint));
+  const cues = useMemo(() => directionCues(wires, selectedId, reducedMotion), [wires, selectedId, reducedMotion]);
+  useLayoutEffect(() => {
+    const object = new Object3D(), direction = new Vector3(), color = new Color();
+    const styles = wires.map(w => wireStyle(w.kind, relationTo(w, selectedId), dark));
+    for (const [mesh, segments, arrow] of [
+      [tubes.current, geometry.pipes, false], [tips.current, geometry.arrows, true],
+    ] as const) {
+      if (!mesh) continue;
+      segments.forEach(({a, b, wireIndex}, i) => {
+        const style = styles[wireIndex];
+        const radius = arrow ? style.radius * 1.65 + .033 : style.radius;
+        direction.subVectors(b, a);
+        object.position.addVectors(a, b).multiplyScalar(.5);
+        object.scale.set(radius, direction.length(), radius);
+        object.quaternion.setFromUnitVectors(segmentUp, direction.normalize());
+        object.updateMatrix();
+        mesh.setMatrixAt(i, object.matrix);
+        mesh.setColorAt(i, color.set(style.color));
       });
-      mesh.instanceMatrix.needsUpdate=true;
-      if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
     invalidate();
-  },[geometry,invalidate]);
-  if(!geometry.pipes.length) return null;
+  }, [geometry, wires, selectedId, dark, invalidate]);
+  if (!geometry.pipes.length) return null;
   function pick(event: ThreeEvent<MouseEvent>, segments: Segment[]) {
     if (event.delta > 4 || event.instanceId === undefined) return;
     event.stopPropagation();
-    onPick(segments[event.instanceId].targetId);
+    onPick(wires[segments[event.instanceId].wireIndex].targetId);
   }
   return <>
-    <instancedMesh ref={tubes} args={[undefined,undefined,geometry.pipes.length]} onClick={event=>pick(event,geometry.pipes)}>
-      <cylinderGeometry args={[1,1,1,5]}/><meshBasicMaterial toneMapped={false}/>
+    <instancedMesh ref={tubes} args={[undefined, undefined, geometry.pipes.length]} onClick={e => pick(e, geometry.pipes)}>
+      <cylinderGeometry args={[1,1,1,6]}/><meshBasicMaterial toneMapped={false}/>
     </instancedMesh>
-    <instancedMesh ref={tips} args={[undefined,undefined,geometry.arrows.length]} onClick={event=>pick(event,geometry.arrows)}>
-      <coneGeometry args={[1,1,6]}/><meshBasicMaterial toneMapped={false}/>
+    <instancedMesh ref={tips} args={[undefined, undefined, geometry.arrows.length]} onClick={e => pick(e, geometry.arrows)}>
+      <coneGeometry args={[1,1,8]}/><meshBasicMaterial toneMapped={false}/>
     </instancedMesh>
+    {cues.length > 0 && <DirectionMarkers curves={geometry.curves} cues={cues} dark={dark}/>}
   </>;
 }
 
-export function layerWires(item: Cassette, selectedId: string | null, traced: boolean): Wire[] {
+export function layerWires(item: Cassette, traced: boolean): Wire[] {
   const placed = new Map(item.parts.map(p => [p.part.id, p]));
-  return item.stage.edges.flatMap(edge=>{
-    const left=placed.get(edge.from),right=placed.get(edge.to);
-    if(!left || !right) return [];
-    const inactiveExpert = traced && [left.part,right.part].some(p=>p.kind==='expert' && p.opIds.length===0);
-    return [{from:left.at, to:right.at,targetId:edge.to,kind:edge.kind,muted:inactiveExpert,active:edge.from===selectedId||edge.to===selectedId}];
+  return item.stage.edges.flatMap(edge => {
+    const left = placed.get(edge.from), right = placed.get(edge.to);
+    if (!left || !right) return [];
+    const experts = [left.part, right.part].filter(p => p.kind === 'expert');
+    const muted = traced && experts.some(p => p.opIds.length === 0);
+    return [{from: left.at, to: right.at, sourceId: edge.from, targetId: edge.to, kind: edge.kind, muted,
+      unconfirmedExpert: !traced && experts.length > 0}];
   });
 }

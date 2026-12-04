@@ -1,5 +1,6 @@
 import {expect, it} from 'vitest';
 import {buildStructureSpace, cameraFrame} from '../components/macro/structureSpace';
+import {placeLabels} from '../components/macro/labelPlacement';
 import type {StructurePart, StructureStage, ModelStructure, StructureKind} from '../components/macro/structureTypes';
 
 const part = (kind:StructureKind,id:string):StructurePart => ({
@@ -41,4 +42,23 @@ it('真实投影、每个头和专家占据各自的位置，输入与旋转编�
   expect(phone.center[0]).toBe(deck.x);
   expect(phone.zoom).toBeGreaterThan(0);
   expect(phone.zoom).toBeLessThan(desktop.zoom);
+});
+
+it('放大部件时在其真实中心取景，宽屏上能辨认头内镜片',()=>{
+  const space=buildStructureSpace(graph,'layer:0');
+  const head=space.focus!.parts.find(p=>p.part.kind==='head')!;
+  const viewport={width:946,height:366};
+  const shot=cameraFrame(space,viewport,head);
+  expect(shot.center).toEqual([space.focus!.x+head.at[0],.72,head.at[2]]);
+  expect(shot.zoom).toBeGreaterThan(2*cameraFrame(space,viewport).zoom);
+});
+
+it('小屏选中标签与部件之间留出引线，邻近下游的名称仍在画布内部',()=>{
+  const labels=placeLabels([
+    {x:250,y:155,width:72,height:20,lift:38},
+    {x:268,y:165,width:72,height:20,lift:18},
+  ],364,286);
+  expect(labels[0]!.y+labels[0]!.height).toBe(155-38);
+  expect(labels[1]!.y).toBeGreaterThan(labels[0]!.y+labels[0]!.height);
+  expect(labels[1]!.x+labels[1]!.width).toBeLessThan(364);
 });

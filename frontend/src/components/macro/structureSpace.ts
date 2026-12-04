@@ -107,14 +107,15 @@ export function buildStructureSpace(structure: ModelStructure, expandedStageId: 
 export function cameraFrame(space: StructureSpace, viewport: { width:number; height:number }, part?: PlacedPart) {
   const focus = space.focus;
   const narrow = viewport.width < 590;
-  const width = part ? 4.7 : focus ? focus.width + (narrow ? .15 : 1.2) : space.width + .5;
-  const depth = part ? 4.1 : space.depth + .25;
+  const width = part ? Math.max(.95,part.size*3.6) : focus ? focus.width + (narrow ? .15 : 1.2) : space.width + .5;
+  const depth = part ? Math.max(.90,part.size*2.7) : space.depth + .25;
+  const height = part ? Math.max(.55,part.size*1.45) : 2.15;
   // Projecting the bounding box onto the view axes keeps even a long multi-layer
   // stack in frame. The selected layer is framed with some adjoining context.
-  const dx = narrow ? .96 : .24, dy = narrow ? 1.26 : .83, dz = 1.32;
+  const dx = narrow ? .96 : focus ? .32 : .52, dy = narrow ? 1.26 : focus ? .95 : 1.03, dz = 1.32;
   const horizontal = Math.hypot(dx, dz), distance = Math.hypot(horizontal, dy);
   const spanX = (dz * width + dx * depth) / horizontal;
-  const spanY = 2.15 * horizontal / distance + (dx * width + dz * depth) / horizontal * dy / distance;
+  const spanY = height * horizontal / distance + (dx * width + dz * depth) / horizontal * dy / distance;
   const zoom = Math.max(.05, Math.min((viewport.width - 16) / spanX, (viewport.height - 26) / spanY));
   const center: Point3 = part && focus ? [focus.x+part.at[0], .72, part.at[2]] : [focus?.x ?? 0, .68, 0];
   return {zoom, center, direction: [dx,dy,dz] as Point3};
