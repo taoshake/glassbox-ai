@@ -1,9 +1,11 @@
+import { ExperimentPlan } from './ExperimentPlan';
 import { useMemo, useState, type FormEvent } from 'react';
 import { extendedApi } from '../../api/extended';
+import { KatexFormula } from '../common/KatexFormula';
 import type { DLAResult } from '../../types/extended';
 import { EffectLegend, EffectMatrix } from './EffectMatrix';
 import { contributionLabel, headContributions, signedBars, sortContributions, sumContributions, type ContributionOrder } from './causal';
-import { formatNumber, InterpChart, styles, useExperiment, type PanelProps } from './shared';
+import { ChangedSettings, formatNumber, InterpChart, styles, useExperiment, type PanelProps } from './shared';
 
 interface AttributionRun {
   response: DLAResult;
@@ -26,22 +28,29 @@ function AttributionResult({ response, tokenIndex }: AttributionRun) {
   return <>
     <section className={styles.section}>
       <div className={styles.sectionHead}>
-        <h3>目标 Logit 重构</h3>
-        <span>输入位置 {position} · {tokens[position]?.display}</span>
+        <h3>哪些部分改变了目标词的分数？</h3>
+        <span>第 {position+1} 个输入词元 · {tokens[position]?.display}</span>
       </div>
       <div className={styles.metrics}>
         <div className={styles.metric}><small>目标词元</small><strong>{target.display}</strong><small>ID {target.id}</small></div>
-        <div className={styles.metric}><small>真实 Logit</small>
+        <div className={styles.metric}><small>原始分数（Logit）</small>
           <strong title={String(response.actual_logit)}>{formatNumber(response.actual_logit)}</strong>
         </div>
         <div className={styles.metric}><small>组件贡献之和</small>
           <strong title={String(response.sum_of_components)}>{formatNumber(response.sum_of_components)}</strong>
           <small title={String(recomputedSum)}>{components.length} 项逐项复算 {formatNumber(recomputedSum)}</small>
         </div>
-        <div className={styles.metric}><small>绝对重构误差</small>
+        <div className={styles.metric}><small>两者相差多少</small>
           <strong title={String(response.reconstruction_error)}>{formatNumber(response.reconstruction_error)}</strong>
         </div>
       </div>
+      <details className={styles.formulas}>
+        <summary>各部分的分数为什么可以相加？</summary>
+        <KatexFormula latex={String.raw`h=\sum_j h_j,\quad r=\sqrt{\operatorname{mean}(h^2)+\varepsilon}`}/>
+        <KatexFormula latex={String.raw`c_j=h_j^\top\frac{w_t\odot\gamma}{r},\quad z_t=\sum_j c_j`}/>
+        <p>最终向量 h 由词嵌入、各头经过输出投影的结果和各层前馈输出相加得到。用同一次计算的归一化尺度 r、缩放权重 γ 和目标词的词表权重 w 逐项算出贡献 c。相加可还原目标分数 z，微小差异来自浮点运算。</p>
+      </details>
+      <p className={styles.legendText}>正值把「{target.display}」的分数推高，负值把它拉低。要观察移除某个头后整台模型会怎样变化，可到参数手术台做消融实验。</p>
     </section>
     <section className={styles.section}>
       <div className={styles.sectionHead}>
@@ -65,7 +74,7 @@ export function DlaPanel({ modelId, promptText, addBos }: PanelProps) {
   const [text, setText] = useState(promptText);
   const [indexInput, setIndexInput] = useState('-1');
   const [targetInput, setTargetInput] = useState('');
-  const { result, busy, error, run } = useExperiment<AttributionRun>();
+  const { result, busy, error, run, changed } = useExperiment<AttributionRun>([text,indexInput,targetInput]);
   const tokenIndex = Number(indexInput);
   const targetId = targetInput === '' ? null : Number(targetInput);
   const valid = text.length > 0 && indexInput !== '' && Number.isSafeInteger(tokenIndex)
@@ -85,7 +94,7 @@ export function DlaPanel({ modelId, promptText, addBos }: PanelProps) {
   return <>
     <form className={styles.controls} onSubmit={submit}>
       <label className={styles.field}>提示词<input required value={text} onChange={event => setText(event.target.value)} /></label>
-      <label className={styles.field}>输入词元位置（−1 为末位）
+      <label className={styles.field}>输入索引（0 为首位，−1 为末位）
         <input type="number" step={1} required value={indexInput} onChange={event => setIndexInput(event.target.value)} />
       </label>
       <label className={styles.field}>目标词元 ID
@@ -96,7 +105,8 @@ export function DlaPanel({ modelId, promptText, addBos }: PanelProps) {
     </form>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {busy && <p role="status">正在分解目标词元的 Logit…</p>}
-    {!busy && !result && !error && <p className={styles.empty}>运行归因，查看词嵌入、注意力头与前馈层各自给目标词增加或减少了多少 Logit。</p>}
+    {!busy && changed && <ChangedSettings/>}
+    {!busy && !result && !error && !changed && <ExperimentPlan kind="dla"/>}
     {result && <AttributionResult {...result} />}
   </>;
 }

@@ -1,0 +1,18 @@
+.formula {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #405572;
+  overflow-wrap: anywhere;
+}
+.formula > :global(.formula) {
+  margin: 4px 0 7px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: #193966;
+  font-size: 15px;
+  scrollbar-width: thin;
+}
+.formula > span { color: #974b11; }

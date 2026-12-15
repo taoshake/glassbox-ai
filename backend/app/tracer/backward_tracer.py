@@ -36,6 +36,42 @@ LOGIT_AXES = ('batch', 'token', 'vocab')
 TOKEN_AXES = ('batch', 'token')
 
 
+def backward_lessons(config):
+    """Formulas describe each hook's own input gradient, before clipping."""
+    shared = '这里与词表投影共享权重，记录的参数梯度还包含另一条支路的贡献。' if config.tie_word_embeddings else ''
+    mlp = ('前馈网络 (Feed-Forward)', r'g_X=J_{\mathrm{FFN}}(X)^\top g_Y',
+           '输出梯度沿下投影回到逐项乘法。门控和上投影两条支路传回的梯度在同一输入上相加。')
+    if config.use_moe:
+        formula = r'g_X=J_{\mathrm{MoE}}(X)^\top g_Y'
+        explanation = '按本次选中的专家回传梯度，在各词元的输入位置合并。'
+        if config.router_aux_loss_coef > 0:
+            formula += r'+\nabla_X L_{\mathrm{aux}}'
+            explanation += '本层的路由辅助损失也会通过路由器给输入贡献梯度。'
+        else:
+            explanation += '这次未启用路由辅助损失。'
+        mlp = ('混合专家前馈 (MoE)', formula, explanation)
+
+    norm = (r'\begin{aligned}u&=\gamma\odot g_y,\quad r=(\mathrm{mean}(x^2)+\epsilon)^{-1/2}\\'
+            r'g_x&=r\,u-\frac{r^3}{D}x(x^\top u)\end{aligned}')
+    norm_rule = '每行的 D 个分量共用倍数 r，反传时还要计入每个分量对 r 的影响。'
+    return {
+        'loss': ('交叉熵 (Cross Entropy)', r'g_{ti}=\frac{p_{ti}-\mathbf{1}[i=y_t]}{N},\quad t<N',
+                 '用位置 t 的概率减去正确答案标记，再除以预测位置数 N（词元数减一）。'
+                 '候选 i 等于下一词元编号时标记为 1，其余为 0。最后一个位置没有下一个目标，分数梯度为 0。'),
+        'lm_head': ('词表投影 (LM Head)', r'g_X=g_Y W,\quad g_W^{\mathrm{proj}}=g_Y^\top X',
+                    '每行候选分数的梯度乘以词表权重，传回隐藏向量。各位置的输入还共同决定投影权重的梯度。' + shared),
+        'final_norm': ('最终归一化 (RMSNorm)', norm, '把词表投影传来的梯度乘以逐维权重 γ。' + norm_rule),
+        'mlp': mlp,
+        'post_ln': ('前馈前归一化 (RMSNorm)', norm, '把前馈分支传来的梯度乘以逐维权重 γ。' + norm_rule),
+        'self_attn': ('自注意力 (Self-Attention)', r'g_X=J_{\mathrm{attn}}(X)^\top g_Y',
+                      '输出端的梯度经各个头传回查询、键和值。'
+                      '把三个分支对同一输入的贡献相加，就得到注意力模块的输入梯度。'),
+        'input_ln': ('注意力前归一化 (RMSNorm)', norm, '把注意力分支传来的梯度乘以逐维权重 γ。' + norm_rule),
+        'embed_tokens': ('词嵌入 (Embedding)', r'g_{E_i}^{\mathrm{lookup}}=\sum_{t:\,i_t=i}g_{Y_t}',
+                         '词元编号只负责选行。相同编号在各位置收到的梯度相加，得到查表支路对该行权重的贡献。' + shared),
+    }
+
+
 def instrument(stack, module, path, block, record, save_forward):
     input_axes = TOKEN_AXES if block == 'embed_tokens' else HIDDEN_AXES
     output_axes = LOGIT_AXES if block == 'lm_head' else HIDDEN_AXES
@@ -120,24 +156,25 @@ def trace_step(state, model, body):
            for name, weight in named.items() if weight.requires_grad}
     ops = []
 
-    def node(path, layer, block, label, grad_out, grad_in, params, formula, forward_in, forward_out):
+    lessons = backward_lessons(model.config)
+
+    def node(path, layer, block, grad_out, grad_in, params, forward_in, forward_out):
+        label, formula, explanation = lessons[block]
         ops.append(dict(op_index=len(ops), op_id=path, name=label, layer_idx=layer, block=block,
-                        formula_latex=formula, zh_explain=f'沿{label}回传损失梯度。',
+                        formula_latex=formula, zh_explain=explanation,
                         grad_output_tensor_id=grad_out, grad_input_tensor_id=grad_in, param_grads=params,
                         forward_input_tensor_id=forward_in, forward_output_tensor_id=forward_out))
 
     logits_grad = save('loss:logits', result.logits.grad, axes=LOGIT_AXES)
-    node('loss.cross_entropy', None, 'loss', '交叉熵 (Cross Entropy)', save('loss:seed', torch.ones_like(ce)),
-         logits_grad, [], r'(p-y)/N', records['lm_head']['forward_output'], save('forward:cross_entropy', ce, 'activation'))
-    labels = dict(mlp='前馈网络', self_attn='自注意力', input_ln='输入归一化', post_ln='注意力后归一化',
-                  final_norm='最终归一化', lm_head='词表投影', embed_tokens='词嵌入')
+    node('loss.cross_entropy', None, 'loss', save('loss:seed', torch.ones_like(ce)),
+         logits_grad, [], records['lm_head']['forward_output'], save('forward:cross_entropy', ce, 'activation'))
     for path, layer, block, module in reversed(modules):
         record = records[path]
-        node(path, layer, block, f'{labels[block]} ({block})',
+        node(path, layer, block,
              logits_grad if block == 'lm_head' else save(f'{path}:out', record['output'].grad, axes=HIDDEN_AXES),
              save(f'{path}:in', record['input'].grad, axes=HIDDEN_AXES) if 'input' in record else None,
              [raw[canonical[id(weight)]] for weight in module.parameters() if weight.requires_grad],
-             r'\nabla_x L=J_f(x)^T\nabla_y L', record['forward_input'], record['forward_output'])
+             record['forward_input'], record['forward_output'])
 
     before = torch.nn.utils.clip_grad_norm_(model.parameters(), body.grad_clip, error_if_nonfinite=True).item()
     after = torch.stack([weight.grad.norm() for weight in named.values() if weight.requires_grad]).norm().item()

@@ -2,6 +2,8 @@
 
 先打开完整包中的 `GlassBoxAI/GlassBoxAI.exe`，从「推理过程」点开第 1 层，再到「训练过程」运行一次副本训练。把三维部件、它连接的模块和点开后读到的真实值串起来，是这款应用的核心体验。
 
+当前版本的[交互路径、实拍和三维公式](acceptance/spatial-math/README.md)涵盖观察者平移、从部件进入演算、坐标选择与运动控制。[美术方案和素材提示词](acceptance/spatial-math/design.md)说明各张图的来源、界面分工及继续修改时的检查方法。
+
 ## 三条最短的工作路径
 
 | 要做的事 | 从哪里开始 |
@@ -61,7 +63,8 @@ powershell -ExecutionPolicy Bypass -File .\desktop\build.ps1 -OutputDirectory .\
 | 美术目标 | 文件 / 可编辑对象 |
 | --- | --- |
 | 全局颜色、字级、表格、导航和移动端间距 | `frontend/src/index.css` 的 `--ink`、`--muted`、`--accent`、`--panel`、`--line`；`App.tsx` 负责页面外壳 |
-| 两幅课程插画与品牌标识 | `frontend/src/assets/illustrations/` 含原用图和 `ARTWORK.md` 生成提示词；课程封面是 `components/common/LessonHero*`；品牌标识是 `frontend/public/glassbox.svg` 和 `desktop/GlassBoxAI.ico` |
+| 三幅课程插画与品牌标识 | `frontend/src/assets/illustrations/` 保存新旧插画。入门封面在 `components/intro/FirstLesson*`，推理与训练图在 `components/common/LessonHero*`。网页图标为 `frontend/public/glassbox.svg`，原生启动器保留 `desktop/GlassBoxAI.ico`。 |
+| 观察者手势与公式动画 | `frontend/src/components/common/CameraGestures.tsx` 管理鼠标和触摸映射。`components/spatial/` 内的 `lessons.ts` 归组运算，`readLesson.ts` 读取实测值，`vectorScene.ts` 和 `flowScene.ts` 编排画面，`SpatialCanvas.tsx` 绘制，`SpatialLesson.tsx` 连接选择与播放。 |
 | 整机与材质 | `frontend/src/components/macro/opticalForms.ts` 定义部件轮廓，`StructureParts.tsx` 设置材质及层内实例，`OpticalCassette.tsx` 制作卷边玻璃罩、舱座和铰链，`OpticalStudio.tsx` 布置反射、投影与底座 |
 | 点选、镜头和标注 | 同目录的 `StructureCanvas.tsx` 编排场景和标签，`StructureCamera.tsx`、`structureSpace.ts` 管理取景。`focusPaths.ts` 与 `StructureWires.tsx` 处理流向、选中关系与减弱动态，`SceneLabels.tsx` 与 `labelPlacement.ts` 处理投影和避让 |
 | 训练三维阶段、损失和优化器部件、侧栏布局 | `frontend/src/components/backprop/TrainingMachine.tsx`、`TrainingMachine.module.css`、`trainingStructure.ts`。与推理共用结构画布；读取模块/损失/更新详情分别见 `TrainingReadouts.tsx` 与 `AdamWInspector.tsx` |
@@ -69,7 +72,9 @@ powershell -ExecutionPolicy Bypass -File .\desktop\build.ps1 -OutputDirectory .\
 | 二维流程图、逐格三维演示、精确热图 | `frontend/src/components/common/LessonGraph*`、`components/micro/replay/`、`components/webgl/` |
 | 桌面外框、启动状态、图标与发行资源 | `desktop/GlassBoxAI.cs`、`GlassBoxAI.ico`、`make-icon.ps1`、`desktop/README.md`。仓库中可编辑的三维模型是 Three.js 程序化几何。 |
 
-暖白背景和靛蓝强调色用于阅读；珊瑚、琥珀和紫色用于区分分支。每种关键状态还有形状、箭头、文字或纹理。负无穷掩码、实测零值、未执行专家和未开始训练是四种不同的状态。替换材质、字体或图标时保留这些区别。相机取景、触摸拾取与 DOM 投影标签要一起调整，保证点到的图形仍通向相同部件。
+第十四阶段的页面以浅灰蓝和白色为底。结构上用钴蓝与铜色区分注意力和前馈分支，蓝紫色箭头区分流入与流出。数值视图的默认发散色带用橙色表示负值，蓝色表示正值，接近白色表示零。负无穷掩码、实测零值、未执行专家和未开始训练各有自己的形状、纹理或文字提示。相机取景、触摸拾取与 DOM 投影标签要一起调整，保证点到的图形仍通向相同部件。
+
+调整首页布局时，可对照 1440 × 960 下的[旧版](acceptance/workbench-redesign/before.png)与[新版](acceptance/workbench-redesign/inference.png)，并在 1366 × 768 下确认播放条可见。近景要让所选头和查询、键、值三个输入同时入镜。[注意力头](acceptance/workbench-redesign/attention.png) · [暗色近景](acceptance/workbench-redesign/night.png) · [逐项贡献](acceptance/workbench-redesign/contributions.png) · [词元轨迹](acceptance/workbench-redesign/trajectory.png) · [训练损失](acceptance/workbench-redesign/training.png) · [张量热图](acceptance/workbench-redesign/heatmap.png) · [手机布局](acceptance/workbench-redesign/phone.png)
 
 本轮的建模以新手在小屏上能否分辨部件为尺度。查询透镜、键的梳齿、值的棱镜和注意力头在轮廓上可区分；训练损失与 AdamW 仍在同一台模型里。浅色为默认，在画布工具栏可切到深色。两种光照环境与反射均在本地生成，源码和桌面发行版使用同一套几何。接手时可从[原作与设计取舍](acceptance/optical-structure/SOURCES.md)入手，对照同目录里的实拍调整模型。
 

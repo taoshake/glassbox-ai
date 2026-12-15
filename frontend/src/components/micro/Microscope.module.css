@@ -15,6 +15,8 @@
 .cards > div, .metrics > div { min-width: 0; border: 1px solid var(--line); padding: .6rem .75rem; border-radius: .45rem; }
 .metrics dd, .cards code { overflow-wrap: anywhere; }
 .cards h4 { margin: 0 0 .25rem; }
+.cards > div[aria-current="step"] { border-color: var(--accent); background: var(--accent-soft); }
+.cards h4 small { color: var(--accent); white-space: nowrap; }
 .plotPair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
 .plotPair > div { min-width: 0; }
 .scroll { overflow: auto; max-height: 21rem; margin: .6rem 0; }

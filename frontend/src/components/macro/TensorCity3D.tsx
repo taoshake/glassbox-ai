@@ -1,29 +1,33 @@
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Edges, OrbitControls } from '@react-three/drei';
-import { Box, Crosshair, Focus, Orbit, ScanLine } from 'lucide-react';
+import { Box, Crosshair, Focus, Orbit, RotateCcw, ScanLine } from 'lucide-react';
 import { Color, InstancedMesh, Object3D, PerspectiveCamera, Vector3 } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { fetchPlane } from '../../api/client';
 import type { TensorRef, TraceSummary } from '../../types/api';
 import { exactScalar } from '../common/ScalarFormat';
+import { cameraGestures, CameraGestures, useDragSurface, type DragMode } from '../common/CameraGestures';
 import { buildCityLayout, type CityBlock, type Point3 } from './cityLayout';
+import { cityFrame } from './cityFrame';
 import { MatMulSweep, pickSweepOp } from './MatMulSweep';
 import { LabelProjector, SceneLabelOverlay, type SceneLabel } from './SceneLabels';
 import styles from './TensorCity.module.css';
 
 type Layout = ReturnType<typeof buildCityLayout>;
 type Preset = 'overview' | 'track' | 'attention' | 'sweep';
-type Select = (id: string, tensorId?: string) => void;
+type Select = (id: string, tensorId?: string, coord?:number[]) => void;
 interface Props {
   trace: TraceSummary;
   selectedOpId: string | null;
   selectedTensorId?: string | null;
+  selectedCoord?:number[]|null;
   onSelect: Select;
 }
 const palette: Record<CityBlock['kind'], string> = {
-  embedding: '#8d87db', norm: '#ba9adc', projection: '#6697d0', attention: '#759bdc',
-  feedforward: '#d78268', expert: '#d78b62', router: '#bd8bd2', residual: '#bbacff',
-  lmHead: '#a5a3df', sampling: '#d5b16e', operator: '#9bacbc',
+  embedding: '#8678dd', norm: '#ae94eb', projection: '#508add', attention: '#347bbf',
+  feedforward: '#ec9660', expert: '#f4ab60', router: '#a373d2', residual: '#aea4ff',
+  lmHead: '#817aea', sampling: '#e79b37', operator: '#90aed1',
 };
 
 class CanvasBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
@@ -50,27 +54,29 @@ function ContextMonitor({ lost }: { lost: () => void }) {
   return null;
 }
 
-function CameraRig({ center, radius, rotating, revision }: {
-  center: Point3; radius: number; rotating: boolean; revision: number;
+function CameraRig({ center, radius, rotating, revision, dragMode, onManual, overview }: {
+  overview?:Layout;
+  center: Point3; radius: number; rotating: boolean; revision: number; dragMode: DragMode; onManual: () => void;
 }) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const { camera, size, invalidate } = useThree();
   const [x, y, z] = center;
   useLayoutEffect(() => {
-    if (!(camera instanceof PerspectiveCamera)) return;
+    if (!(camera instanceof PerspectiveCamera)||!size.width||!size.height) return;
     const halfFov = camera.fov * Math.PI / 360;
     const halfAngle = Math.atan(Math.tan(halfFov) * Math.min(1, size.width / Math.max(1, size.height)));
-    const distance = radius * 1.1 / Math.sin(halfAngle);
-    const target = new Vector3(x, y, z);
-    camera.position.copy(new Vector3(0.82, 0.9, 1).normalize().multiplyScalar(distance).add(target));
+    const {target,direction,distance}=overview?cityFrame(overview,size.width,size.height,camera.fov):
+      {distance:radius*1.1/Math.sin(halfAngle),target:new Vector3(x,y,z),direction:new Vector3(.82,.9,1).normalize()};
+    camera.position.copy(direction).multiplyScalar(distance).add(target);
     camera.far = Math.max(1000, distance * 8);
     camera.updateProjectionMatrix();
     camera.lookAt(target);
     controls.current?.target.copy(target);
     controls.current?.update();
     invalidate();
-  }, [camera, size.width, size.height, x, y, z, radius, revision, invalidate]);
-  return <OrbitControls ref={controls} makeDefault enableDamping autoRotate={rotating} autoRotateSpeed={0.6}
+  }, [camera, size.width, size.height, x, y, z, radius, revision, overview, invalidate]);
+  return <OrbitControls ref={controls} makeDefault enableDamping={false} {...cameraGestures(dragMode)}
+    autoRotate={rotating} autoRotateSpeed={0.6} onStart={onManual}
     minDistance={0.55} maxPolarAngle={Math.PI * 0.87}/>;
 }
 
@@ -79,6 +85,8 @@ function Buildings({ blocks, selected, cutaway, onSelect, onHover }: {
   onHover: (block: CityBlock | null) => void;
 }) {
   const mesh = useRef<InstancedMesh>(null);
+  const rounded=useMemo(()=>blocks.length<=320?new RoundedBoxGeometry(1,1,1,1,.052):null,[blocks.length]);
+  useEffect(()=>()=>rounded?.dispose(),[rounded]);
   useLayoutEffect(() => {
     const body = mesh.current;
     if (!body) return;
@@ -107,7 +115,8 @@ function Buildings({ blocks, selected, cutaway, onSelect, onHover }: {
     onClick={event => { const block = pick(event); if (block && event.delta < 5) {
       event.stopPropagation(); onSelect(block.op.op_id, block.tensorId ?? undefined);
     } }}>
-    <boxGeometry/><meshStandardMaterial roughness={0.55} metalness={0.18}/>
+    {rounded?<primitive object={rounded} attach="geometry"/>:<boxGeometry/>}
+    <meshStandardMaterial roughness={0.36} metalness={0.12}/>
   </instancedMesh>;
 }
 
@@ -164,11 +173,11 @@ function City({ layout, block, cutaway, onSelect, onHover, children }: {
 }) {
   const depth = layout.bounds.depth;
   return <>
-    <ambientLight intensity={0.7}/><directionalLight intensity={1.65} position={[8, 15, 12]}/>
-    <hemisphereLight args={['#ffffff', '#c7bfd1', 1.05]}/>
+    <ambientLight intensity={0.65}/><directionalLight intensity={2.15} position={[-9,16,8]}/>
+    <hemisphereLight args={['#ffffff', '#b6cce8', 1.05]}/>
     {layout.decks.map(deck => <group key={deck.z}>
       <mesh position={[0, -0.16, deck.z]}><boxGeometry args={[deck.width, 0.28, deck.depth]}/>
-        <meshStandardMaterial color={deck.layer === null ? '#ddd9ea' : '#e9e6f3'} roughness={0.75}/><Edges color="#a49abd"/>
+        <meshStandardMaterial color={deck.layer === null ? '#dce4f4' : '#ecf3fb'} roughness={0.68}/><Edges color="#9eb3d2"/>
       </mesh>
     </group>)}
     <mesh position={[0, 0.04, depth / 2]}>
@@ -185,12 +194,15 @@ function City({ layout, block, cutaway, onSelect, onHover, children }: {
   </>;
 }
 
-function SelectedTensor({ tensor, block, onSelect, children }: {
-  tensor?: TensorRef; block?: CityBlock; onSelect: () => void;
+function SelectedTensor({ tensor, block, selectedCoord, onSelect, children }: {
+  tensor?: TensorRef; block?: CityBlock; selectedCoord?:number[]|null; onSelect: (position?:number[]) => void;
   children: (surface: ReactNode, cutaway: boolean) => ReactNode;
 }) {
   const [selection, setSelection] = useState({id: tensor?.tensor_id, head: 0});
-  const head = selection.id === tensor?.tensor_id ? selection.head : 0;
+  const head=selectedCoord?.length===tensor?.shape.length && selectedCoord && tensor && selectedCoord[0]<tensor.shape[0]
+    ? selectedCoord[0] : selection.id === tensor?.tensor_id ? selection.head : 0;
+  const numberedHead = tensor?.axis_names[0] === 'head' || tensor?.axis_names[0] === 'kv_head';
+  const displayOffset = numberedHead ? 1 : 0;
   const [plane, setPlane] = useState<Plane | null>(null);
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
@@ -220,14 +232,18 @@ function SelectedTensor({ tensor, block, onSelect, children }: {
   const coord = current && cell !== null ? [...fixed,
     ...(current.vector ? [] : [Math.floor(cell / current.cols) * current.step]), (cell % current.cols) * current.step] : [];
   const surface = block && current && tensor && <Surface block={block} plane={current} cutaway={cutaway}
-    level={(head + 0.5) / tensor.shape[0]} onCell={setCell} onClick={onSelect}/>;
+    level={(head + 0.5) / tensor.shape[0]} onCell={setCell} onClick={()=>onSelect(coord.length?coord:undefined)}/>;
   return <>
     {children(surface, cutaway)}
     <div className={styles.footer}>
-      {tensor && <div><span className={styles.legendDot}/> {tensor.role === 'parameter' ? '权重矩阵' : '选中张量'} <code>{tensor.name}</code> <code>[{tensor.shape.join(', ')}]</code></div>}
-      {fixed.length > 0 && tensor && <label>{tensor.axis_names[0] === 'head' ? '注意力头' : '首轴索引'}
-        <input type="number" min={0} max={tensor.shape[0] - 1} value={head} onChange={e => {
-          const n = e.currentTarget.valueAsNumber; if (Number.isInteger(n) && n >= 0 && n < tensor.shape[0]) setSelection({id: tensor.tensor_id, head: n});
+      {tensor && <div title={tensor.name}><span className={styles.legendDot}/> {tensor.role === 'parameter' ? '权重矩阵' : '选中张量'} <code>[{tensor.shape.join(' × ')}]</code></div>}
+      {fixed.length > 0 && tensor && <label>{numberedHead ? (tensor.axis_names[0]==='head'?'注意力头':'键值头') : '首轴索引'}
+        <input type="number" min={displayOffset} max={tensor.shape[0] - 1 + displayOffset} value={head+displayOffset} onChange={e => {
+          const n = e.currentTarget.valueAsNumber-displayOffset;
+          if (Number.isInteger(n) && n >= 0 && n < tensor.shape[0]) {
+            setSelection({id: tensor.tensor_id, head: n});
+            onSelect(tensor.shape.map((size,i)=>i?Math.min(size-1,selectedCoord?.[i]??0):n));
+          }
         }}/>{fixed.length > 1 && <small>其他前置轴固定为 0</small>}</label>}
       {error ? <div role="alert">{error} <button onClick={() => retry(i => i + 1)}>重试读取</button></div> :
         current ? <div className={styles.scale}><span>负值</span><i/><span>正值</span>
@@ -238,10 +254,12 @@ function SelectedTensor({ tensor, block, onSelect, children }: {
   </>;
 }
 
-export function TensorCity3D({ trace, selectedOpId, selectedTensorId, onSelect }: Props) {
+export function TensorCity3D({ trace, selectedOpId, selectedTensorId, selectedCoord, onSelect }: Props) {
   const layout = useMemo(() => buildCityLayout(trace), [trace]);
   const [preset, setPreset] = useState<Preset>('overview');
   const [rotating, setRotating] = useState(false);
+  const [dragMode,setDragMode] = useState<DragMode>('orbit');
+  const gestures = useDragSurface();
   const [revision, setRevision] = useState(0);
   const [canvasKey, setCanvasKey] = useState(0);
   const [supported, setSupported] = useState(hasWebGL2);
@@ -250,19 +268,24 @@ export function TensorCity3D({ trace, selectedOpId, selectedTensorId, onSelect }
   const lost = useCallback(() => setSupported(false), []);
   const block = layout.blocks.find(item => selectedOpId && item.opIds.includes(selectedOpId)) ?? layout.blocks[0];
   const op = trace.ops.find(item => item.op_id === selectedOpId) ?? block?.op;
+  const labelFor=(item:CityBlock)=>item===block&&op&&op.op_id!==item.op.op_id
+    ? (item.kind==='expert'?'专家 '+op.attributes.expert_idx+' · ':'')+op.display_name : item.label;
   const tensorId = selectedTensorId ?? (op?.op_id === block?.op.op_id ? block?.tensorId : op?.outputs[0]?.tensor_id);
   const tensor = tensorId ? trace.tensors[tensorId] : undefined;
   const attention = layout.blocks.find(item => item.kind === 'attention' && item.op.layer_idx === op?.layer_idx)
     ?? layout.blocks.find(item => item.kind === 'attention');
   const sweep = useMemo(() => pickSweepOp(trace, selectedOpId), [trace, selectedOpId]);
-  const sweeping = preset === 'sweep' && !!sweep;
+  const sweeping = preset === 'sweep' && !!sweep && sweep.op_id === selectedOpId;
+  useEffect(()=>{
+    if (preset==='sweep' && !sweeping) setPreset('track');
+  },[preset,sweeping]);
   const focus = preset === 'attention' ? attention : preset === 'track' ? block : undefined;
   const center: Point3 = sweeping ? [0, 0, 0] : focus?.position ?? layout.bounds.center;
   const radius = sweeping ? 4.8 : focus ? Math.max(2.7, Math.hypot(...focus.size) * 0.77)
     : Math.max(4, Math.hypot(layout.bounds.width, layout.bounds.height, layout.bounds.depth) / 2);
   const choose = (kind: Preset) => {
     setPreset(kind); setRevision(i => i + 1);
-    if (kind === 'attention' && attention) onSelect(attention.op.op_id, attention.tensorId ?? undefined);
+    if (kind === 'attention' && attention && attention!==block) onSelect(attention.op.op_id, attention.tensorId ?? undefined);
     if (kind === 'sweep' && sweep && sweep.op_id !== selectedOpId) onSelect(sweep.op_id);
   };
   const retryRenderer = () => { setSupported(hasWebGL2()); setCanvasKey(i => i + 1); };
@@ -272,20 +295,22 @@ export function TensorCity3D({ trace, selectedOpId, selectedTensorId, onSelect }
   </div>;
   const marker = hover ?? block;
   const cityLabels: SceneLabel[] = [];
-  if (marker) cityLabels.push({id: 'selected', text: marker.label.split(/\s*[（(]/)[0], active: true,
+  if (marker) cityLabels.push({id: 'selected', text: labelFor(marker).split(/\s*[（(]/)[0], active: true,
     position: [marker.position[0], marker.size[1] + 0.85, marker.position[2]]});
   layout.decks.forEach((deck, index) => {
     if (deck.layer === null || deck.layer === block?.op.layer_idx || index % Math.max(1, Math.ceil(layout.decks.length / 8)) === 0) {
-      cityLabels.push({id: 'deck-' + index, text: deck.label, position: [-deck.width / 2 - 0.35, 0.15, deck.z]});
+      const ceiling=deck.layer===null ? layout.blocks.find(b=>b.op.layer_idx===null&&Math.abs(b.position[2]-deck.z)<deck.depth/2)?.size[1]:null;
+      cityLabels.push({id: 'deck-' + index, text: deck.label, position:ceiling?[0,ceiling+.12,deck.z]:[deck.width/2+.35,1.35,deck.z]});
     }
   });
-  const stage = (content: ReactNode, labels: SceneLabel[]) => <div className={styles.stage} onPointerLeave={() => setHover(null)}>
+  const stage = (content: ReactNode, labels: SceneLabel[]) => <div className={styles.stage} {...gestures}
+    data-drag-mode={dragMode} onPointerLeave={() => setHover(null)}>
     {supported ? <CanvasBoundary key={canvasKey} fallback={fallback}>
       <Canvas dpr={[1, 1.6]} camera={{fov: 43, near: 0.05}} fallback={fallback}
         frameloop={rotating ? 'always' : 'demand'}>
-        <color attach="background" args={['#f8f7fc']}/>
         <ContextMonitor lost={lost}/>
-        <CameraRig center={center} radius={radius} rotating={rotating} revision={revision}/>
+        <CameraRig center={center} radius={radius} rotating={rotating} revision={revision} dragMode={dragMode}
+          overview={!sweeping&&!focus?layout:undefined} onManual={()=>setRotating(false)}/>
         {content}
         <LabelProjector labels={labels} overlay={overlay}/>
       </Canvas>
@@ -297,6 +322,8 @@ export function TensorCity3D({ trace, selectedOpId, selectedTensorId, onSelect }
       <div className={styles.heading}><h3>{sweeping ? '矩阵乘法扫掠' : '三维张量城'}</h3>
         <small>{sweeping ? sweep?.display_name : `${layout.blocks.length} 个计算模块`}</small></div>
       <div className={styles.presets} role="group" aria-label="三维视角">
+        <CameraGestures mode={dragMode} onMode={setDragMode} disabled={!supported}/>
+        <button type="button" aria-label="复位张量城视角" disabled={!supported} onClick={()=>{setRotating(false);setRevision(n=>n+1);}}><RotateCcw size={13}/>复位视角</button>
         {([{ key: 'overview', label: '全景俯瞰', icon: Box }, { key: 'track', label: '跟踪当前算子', icon: Crosshair },
           { key: 'attention', label: '聚焦注意力立方体', icon: Focus }, { key: 'sweep', label: '3D MatMul 特写', icon: ScanLine }] as const)
           .map(({key, label, icon: Icon}) => <button key={key} aria-pressed={preset === key}
@@ -306,17 +333,26 @@ export function TensorCity3D({ trace, selectedOpId, selectedTensorId, onSelect }
       </div>
       <div className={styles.controls}><label>模块 <select aria-label="三维计算模块" value={block?.op.op_id ?? ''} onChange={e => {
         const picked = layout.blocks.find(item => item.op.op_id === e.target.value);
-        if (picked) { onSelect(picked.op.op_id, picked.tensorId ?? undefined); if (!sweeping) setPreset('track'); }
+        if (picked) {
+          onSelect(picked.op.op_id, picked.tensorId ?? undefined);
+          if (!sweeping || picked.op.category!=='matmul') setPreset('track');
+        }
       }}>{layout.blocks.map(item => <option key={item.op.op_id} value={item.op.op_id}>
-        {item.op.layer_idx === null ? '' : `第 ${item.op.layer_idx + 1} 层 · `}{item.label}</option>)}</select></label>
+        {item.op.layer_idx === null ? '' : `第 ${item.op.layer_idx + 1} 层 · `}{labelFor(item)}</option>)}</select></label>
         <label><input type="checkbox" checked={sweeping} disabled={!sweep}
-          onChange={e => choose(e.target.checked ? 'sweep' : 'overview')}/>播放 3D MatMul 扫掠演示</label>
+          onChange={e => choose(e.target.checked ? 'sweep' : 'overview')}/>播放矩阵乘法扫掠</label>
+        {sweep && sweep.op_id!==selectedOpId && <small>开启后将切到{sweep.layer_idx!==null ? `第 ${sweep.layer_idx+1} 层 · ` : ''}{sweep.display_name}。</small>}
       </div>
     </div>
     {sweeping && sweep ? <MatMulSweep key={trace.trace_id + sweep.op_id} trace={trace} op={sweep} renderScene={stage}/> :
-      <SelectedTensor tensor={tensor} block={block} onSelect={() => { if (op) onSelect(op.op_id, tensorId ?? undefined); }}>
+      <SelectedTensor tensor={tensor} block={block} selectedCoord={selectedCoord}
+        onSelect={coord=>{ if (op) onSelect(op.op_id, tensorId ?? undefined,coord); }}>
         {(surface, cutaway) => stage(<City layout={layout} block={block} cutaway={cutaway}
-          onSelect={onSelect} onHover={setHover}>{surface}</City>, cityLabels)}
+          onSelect={(id,tid)=>{
+            if(id===block?.op.op_id&&op)onSelect(op.op_id,tensorId??undefined,selectedCoord??undefined);
+            else onSelect(id,tid);
+          }}
+          onHover={setHover}>{surface}</City>, cityLabels)}
       </SelectedTensor>}
     {!sweeping && <div className={styles.highway}><i/>残差流 (Residual Highway)</div>}
   </section>;

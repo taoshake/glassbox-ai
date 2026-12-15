@@ -14,13 +14,13 @@ const axis = {
 };
 
 const chartTheme = {
-  color: ['#5146b8', '#3472a8', '#b85e42', '#9153a0', '#a06a19', '#456b77'],
+  color: ['#1b5fda', '#108075', '#c15c24', '#8050bf', '#92681c', '#3c738c'],
   textStyle: { color: '#33334b', fontFamily: 'Inter, Segoe UI, Microsoft YaHei UI, sans-serif' },
   categoryAxis: axis,
   valueAxis: axis,
   legend: { textStyle: { color: '#414158' } },
   tooltip: { backgroundColor: '#fff', borderColor: '#dedce7', textStyle: { color: '#27263d' } },
-  dataZoom: { fillerColor: '#6358b320', handleColor: '#6255b2', borderColor: '#e1ddeb' },
+  dataZoom: { fillerColor: '#2862b51c', handleColor: '#2461d2', borderColor: '#e1ddeb' },
 };
 
 interface ChartProps {

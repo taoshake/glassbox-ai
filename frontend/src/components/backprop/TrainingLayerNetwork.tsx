@@ -4,6 +4,7 @@ import type { BackwardOpRecord, BackwardTraceSummary } from '../../types/extende
 import { GraphBreadcrumbs, type LessonCrumb } from '../common/LessonGraph';
 import { VectorMatrixMap } from '../common/VectorMatrixMap';
 import type { TrainingNode } from './trainingGraph';
+import { ModuleRule } from './TrainingFormula';
 import styles from './TrainingLayerNetwork.module.css';
 
 type Direction = 'forward' | 'backward';
@@ -144,6 +145,7 @@ export function TrainingLayerNetwork({ group, direction, result, tokenIndex, set
           {canonical && '虚线是所选位置的残差旁路。'}</p>
       </div>
       <div className={styles.readout} id={matrixId} ref={matrixPanel}>
+        <ModuleRule op={op} backward={backward} />
         {tensor && hasMatrix ? <VectorMatrixMap key={tensor.tensor_id} tensor={tensor} title={label(op) + (backward ? ' · 输出端梯度' : ' · 输出向量')}
           fixedAxes={tensor.shape.slice(0,-2).map(() => 0)} row={token} rowLabel={r => result.tokens[r]?.display}
           onSelectRow={setTokenIndex} expanded={expanded} onExpandedChange={setExpanded} />

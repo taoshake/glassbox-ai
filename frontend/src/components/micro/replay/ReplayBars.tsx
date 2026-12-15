@@ -55,7 +55,7 @@ function Instances({bucket, indices, plot, rows, cols, values, domain, probabili
   useLayoutEffect(() => {
     if (!mesh.current) return;
     const transform = new Object3D(), color = new Color();
-    const zero = new Color('#dad5e3'), positive = new Color(probability ? '#5d4cd7' : '#7654c6'), negative = new Color('#df8656');
+    const zero = new Color('#d3deed'), positive = new Color(probability ? '#155acf' : '#215ed2'), negative = new Color('#df7028');
     indices.forEach((flat, instance) => {
       const row = Math.floor(flat/cols), col = flat%cols, value = values[flat];
       const height = categorical ? 0 : signedHeight(value, domain);
@@ -88,7 +88,7 @@ function Instances({bucket, indices, plot, rows, cols, values, domain, probabili
     onClick={event => { if (event.delta < 5) picked(event, onPick); }}
     onPointerMove={event => picked(event, onHover)} onPointerOut={() => onHover(null)}>
     <boxGeometry />
-    <meshStandardMaterial map={bucket === 'masked' ? mask : null} roughness={.76} metalness={.02}/>
+    <meshStandardMaterial map={bucket === 'masked' ? mask : null} roughness={.34} metalness={.10}/>
   </instancedMesh>;
 }
 
@@ -138,7 +138,7 @@ export function ReplayBars(props: BarProps) {
     {buckets.finite.length > 0 && <Instances {...props} indices={buckets.finite} bucket="finite"/>}
     {buckets.masked.length > 0 && <Instances {...props} indices={buckets.masked} bucket="masked"/>}
     {buckets.otherSpecial.length > 0 && <Instances {...props} indices={buckets.otherSpecial} bucket="special"/>}
-    <Wires points={marks} color="#57369d"/>
+    <Wires points={marks} color="#19366f"/>
     <Wires points={emphasis} color="#b07809"/>
   </>;
 }

@@ -1,0 +1,22 @@
+.group {
+  display: inline-flex; align-items: center; gap: 1px; padding: 2px;
+  border-radius: 9px; background: var(--tool, #fff); border: 1px solid var(--tool-edge, #d5e0ef);
+}
+.group.group button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; height: 29px;
+  min-width: 30px; font-size: 12px; line-height: 1; border: 0; color: var(--canvas-ink,#324969);
+  background: transparent; border-radius: 6px; white-space: nowrap;
+}
+.group.group button[aria-pressed=true], .group.group button:hover:not(:disabled) {
+  background: #e3edff; color: #164fc0;
+}
+.group.group button[aria-pressed=true] { font-weight: 600; }
+.group.group button span { display: inline; color: inherit; }
+@container (max-width: 675px) {
+  .group.group button { gap: 3px; padding-inline: 6px; }
+  .group.group button svg { width: 13px; }
+}
+@container (max-width: 440px) {
+  .group.group button { padding-inline: 7px; }
+  .group.group button svg { display: none; }
+}

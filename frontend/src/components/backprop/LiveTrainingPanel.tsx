@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, ChartNoAxesCombined, ChevronDown, CirclePause, CircleStop, FastForward, Play, Settings2, StepForward } from 'lucide-react';
 import { create } from 'zustand';
 import { extendedApi } from '../../api/extended';
 import { useAppStore } from '../../store/useAppStore';
@@ -127,7 +128,7 @@ function useTrainingStream(sessionId: string | undefined, running: boolean) {
   return running ? { transport, pollError } : { transport: '', pollError: '' };
 }
 
-function TrainingConfig({ locked }: { locked: boolean }) {
+function TrainingConfig({ locked,sessionId }: { locked: boolean;sessionId?:string }) {
   const activeModel = useAppStore(state => state.models.find(model => model.model_id === state.activeModelId));
   const presets = useAppStore(state => state.presets);
   const [modelChoice, setModelChoice] = useState<ModelChoice>('minimind-micro');
@@ -135,6 +136,9 @@ function TrainingConfig({ locked }: { locked: boolean }) {
   const [corpora, setCorpora] = useState<CorpusInfo[]>([]);
   const [catalogError, setCatalogError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [expanded,setExpanded] = useState(!sessionId);
+  const advanced = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { setExpanded(!sessionId); },[sessionId]);
   useEffect(() => {
     let active = true;
     setCatalogError('');
@@ -169,8 +173,13 @@ function TrainingConfig({ locked }: { locked: boolean }) {
     void runCommand(() => extendedApi.createTrainingSession(body));
   }
 
-  return <form className="panel" onSubmit={submit}>
-    <h3>训练会话配置 <small>Training Session</small></h3>
+  return <form className={`panel ${styles.config}`} onSubmit={submit} onInvalidCapture={event=>{
+    if (advanced.current?.contains(event.target as Node)) advanced.current.open = true;
+  }}>
+    {sessionId ? <button className={styles.edit} type="button" aria-expanded={expanded}
+      onClick={()=>setExpanded(open=>!open)}><Settings2 size={16}/>新建训练会话<ChevronDown size={15}/></button>
+      : <h3>选择要学习的文本</h3>}
+    <div hidden={!expanded}>
     <fieldset disabled={locked} className={styles.fields}>
       <label>训练模型<select className={styles.modelSelect} value={modelChoice} onChange={event => setModelChoice(event.target.value as ModelChoice)}>
         <option value="minimind-micro">新建 minimind-micro</option><option value="minimind-lab">新建 minimind-lab</option>
@@ -182,18 +191,25 @@ function TrainingConfig({ locked }: { locked: boolean }) {
         <option value="custom">自定义语料</option>
       </select></label>
       <label>续写提示词<input name="sample_prompt" defaultValue="春" required /></label>
+      <label>总训练步数<input name="total_steps" type="number" min={1} max={10000} defaultValue={120} required /></label>
+      {custom && <label className={styles.wide}>自定义训练文本<textarea name="custom_text" rows={3} required placeholder="粘贴用于训练的语料" /></label>}
+    </fieldset>
+    {corpus && <p className={styles.corpus}><small>语料预览</small>{corpus.text}</p>}
+    <details className={styles.advanced} ref={advanced}>
+      <summary>学习率、批大小与快照设置</summary>
+      <fieldset disabled={locked} className={styles.fields}>
       <label>学习率 (LR)<input name="lr" type="number" min={0} step="any" defaultValue={0.001} required /></label>
       <label>批大小 (Batch Size)<input name="batch_size" type="number" min={1} max={64} defaultValue={2} required /></label>
       <label>序列长度<input name="seq_len" type="number" min={2} max={typeof context === 'number' ? Math.min(context - 1, 512) : 512} defaultValue={16} required /></label>
-      <label>总训练步数<input name="total_steps" type="number" min={1} max={10000} defaultValue={120} required /></label>
       <label>快照间隔（步）<input name="snapshot_interval" type="number" min={1} defaultValue={10} required /></label>
       <label>保存快照的层{typeof layers === 'number' ? `（1–${layers} 层）` : '（从第 1 层起）'}<input name="snapshot_layer" type="number" min={1} max={typeof layers === 'number' ? layers : undefined} defaultValue={1} required /></label>
-      {custom && <label className={styles.wide}>自定义训练文本<textarea name="custom_text" rows={3} required placeholder="粘贴用于训练的语料" /></label>}
-    </fieldset>
-    {corpus && <p className={styles.corpus}><small>{corpus.name}</small>{corpus.text}</p>}
+      </fieldset>
+      <p className={styles.muted}>每步随机抽取“批大小”段文本。每段包含“序列长度”个预测位置和最后一个目标词元，读到语料末尾会从头接着取。选定层的快照按间隔保存，完成最后一步时也会保存。</p>
+    </details>
     {catalogError && <div role="alert">{catalogError} <button type="button" onClick={() => setAttempt(value => value + 1)}>重新读取语料</button></div>}
-    {modelChoice === 'current' && <p className={styles.muted}>执行训练步会更新当前已加载模型的权重。</p>}
-    <button className="primary" type="submit" disabled={locked || (!custom && !corpus) || (modelChoice === 'current' && !activeModel)}>创建训练会话</button>
+    <p className={styles.muted}>{modelChoice === 'current' ? '训练会直接改动选中的模型。' : '将新建独立模型。'}同一会话保留动量，可以暂停后继续。点「停止」会结束本次会话。</p>
+    <button className="primary" type="submit" disabled={locked || (!custom && !corpus) || (modelChoice === 'current' && !activeModel)}>创建训练会话<ArrowRight size={15}/></button>
+    </div>
   </form>;
 }
 
@@ -259,32 +275,36 @@ export function LiveTrainingPanel() {
     }
   }
   return <div className={styles.layout}>
-    <SectionPrincipleStrip guide={SECTION_GUIDES.training_live} illustration={trainingFlowArt} defaultOpen />
-    <TrainingConfig locked={pending || opening || (running && !pollError)} />
-    <section className="panel" aria-label="训练控制">
-      <div className={styles.heading}><h3>训练控制 <small>Run Control</small></h3>
-        {session && <span className="badge">{statusLabels[session.status]} · {deviceLabel}</span>}
+    <TrainingConfig sessionId={sessionId} locked={pending || opening || (running && !pollError)} />
+    {session && <section className={`panel ${styles.runControl}`} aria-label="训练控制">
+      <div className={styles.heading}>
+        <h3><ChartNoAxesCombined size={18}/>{paused && !step ? '等待开始' : statusLabels[session.status]}</h3>
+        <span className={styles.muted} title={session.model_id}>{modelName ?? (typeof session.config.preset === 'string' ? session.config.preset : '本次训练模型')} · {deviceLabel}</span>
       </div>
-      {session && <p className={styles.sessionLine}>
-        <strong>第 {session.latest?.step ?? 0} 步{typeof total === 'number' && ' / ' + total}</strong>
-        <span title={session.model_id}>模型 · {modelName ?? (typeof session.config.preset === 'string' ? session.config.preset : '本次训练模型')}</span>
-      </p>}
+      <div className={styles.sessionLine}>
+        <strong>第 {step} 步{typeof total === 'number' && ' / ' + total}</strong>
+        {typeof total==='number' && <progress max={total} value={step} aria-label="训练进度"/>}
+      </div>
       <div className={styles.actions}>
-        <button disabled={pending || opening || !paused} onClick={() => advance(1)}>单步 (+1)</button>
-        <button disabled={pending || opening || !paused} onClick={() => advance(10)}>快进 (+10)</button>
-        <button className="primary" disabled={pending || opening || !paused} onClick={() => control('start')}>{gpuTraining ? '连续 GPU 训练' : '连续训练'}</button>
-        <button disabled={pending || !running} onClick={() => control('pause')}>暂停 (Pause)</button>
-        <button disabled={pending || opening || (!paused && !running)} onClick={() => control('stop')}>停止 (Stop)</button>
-        {!!step && !running && <button type="button" className="primary" disabled={opening || pending} onClick={() => void inspectTrainedModel()}>
-          {opening ? '正在打开推理…' : '用刚训练的模型去推理 →'}
+        {paused && <>
+          <button className="primary" disabled={pending || opening} onClick={() => control('start')}><Play size={14}/>{gpuTraining ? '连续 GPU 训练' : '连续训练'}</button>
+          <button disabled={pending || opening} onClick={() => advance(1)}><StepForward size={15}/>单步 (+1)</button>
+          <button disabled={pending || opening} onClick={() => advance(10)}><FastForward size={15}/>快进 (+{typeof total==='number' ? Math.min(10,total-step) : 10})</button>
+        </>}
+        {running && <button className="primary" disabled={pending} onClick={() => control('pause')}><CirclePause size={15}/>暂停</button>}
+        {(running || paused) && <button disabled={pending || opening} onClick={() => control('stop')}><CircleStop size={15}/>停止</button>}
+        {!!step && !running && <button type="button" className={paused ? styles.infer : 'primary'} disabled={opening || pending} onClick={() => void inspectTrainedModel()}>
+          {opening ? '正在打开推理…' : '用刚训练的模型去推理'}<ArrowRight size={15}/>
         </button>}
       </div>
-      <div role="status" className={styles.muted}>{pending ? '正在等待训练后端…' : session ? transport : '创建会话后可单步执行或连续训练。'}</div>
-      {error && <div role="alert">{error}</div>}
-      {session?.error && <div role="alert">{session.error}</div>}
-      {pollError && <div role="alert">指标同步失败，正在重试。{pollError}</div>}
-    </section>
-    {session && <>
+      <div role="status" className={styles.muted}>{pending ? '正在等待训练后端…' : transport}</div>
+    </section>}
+    {!session && pending && <div role="status" className={styles.muted}>正在创建训练会话…</div>}
+    {error && <div role="alert">{error}</div>}
+    {session?.error && <div role="alert">{session.error}</div>}
+    {pollError && <div role="alert">指标同步失败，正在重试。{pollError}</div>}
+    <SectionPrincipleStrip guide={SECTION_GUIDES.training_live} illustration={trainingFlowArt} defaultOpen={!session} key={sessionId} />
+    {session && step > 0 && <>
       <LiveMetricsChart key={session.session_id} session={session} />
       <CheckpointTimeMachine sessionId={session.session_id} steps={session.snapshotSteps} />
     </>}

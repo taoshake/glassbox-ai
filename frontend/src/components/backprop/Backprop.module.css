@@ -2,46 +2,60 @@
   flex: 1;
   min-width: 0;
 }
-.workspace > h1 { margin-bottom: 6px; }
-.intro { color: var(--muted); line-height: 1.7; margin-bottom: 20px; }
-.tabs, .controls, .heading, .readout {
+.workspace[data-mode=training] > [data-chapter=training] dl { display: none; }
+.workspace:has([data-math-open]) > [data-chapter=training] { display:none; }
+.navigation, .tabs, .views, .controls, .heading, .readout {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
-.tabs {
-  display: inline-flex;
-  max-width: 100%;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-soft);
-  margin: 16px 0;
-  gap: 3px;
+.navigation {
+  justify-content: space-between;
+  margin: 12px 0;
+  min-width: 0;
 }
-.tabs button {
+.tabs, .views {
+  flex-wrap: nowrap;
+  gap: 3px;
+  max-width: 100%;
+}
+.tabs button, .views button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
   color: var(--muted);
-  padding: 9px 14px;
+  padding: 7px 11px;
+  font-size: 13px;
 }
+.tabs button { font-size: 14px; border-radius: 0; border-width: 0 0 2px; }
 .tabs button[aria-selected="true"] {
   color: var(--accent);
-  border-color: #dbd6ed;
-  background: var(--panel);
-  box-shadow: 0 1px 4px #32235e10;
+  border-color: var(--accent);
   font-weight: 650;
+}
+.views {
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.views button { padding: 5px 10px; }
+.views button[aria-pressed="true"] {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: var(--shadow-sm);
+  color: var(--accent);
+  font-weight: 600;
 }
 .heading { justify-content: space-between; }
 .heading h2, .heading h3 { margin: 0; }
 .inspector, .details, .cell, .plane {
   display: grid;
+  grid-template-columns: minmax(0,1fr);
   gap: 10px;
   min-width: 0;
   align-content: start;
@@ -87,6 +101,7 @@
 .insight { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); line-height: 1.65; }
 .equation { display: block; padding: 5px 0; color: var(--accent); }
 @media (max-width: 640px) {
-  .tabs { display: flex; flex-wrap: nowrap; }
-  .tabs button { flex: 1; font-size: 12px; padding: 8px 5px; }
+  .navigation { margin: 7px 0 9px; gap: 6px; }
+  .tabs, .views { width: 100%; }
+  .tabs button, .views button { flex: 1; font-size: 12px; padding: 6px 3px; }
 }

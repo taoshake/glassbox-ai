@@ -75,6 +75,26 @@ def test_backward_adamw(env, apply):
     assert result['tensors'][ops[-1]['forward_input_tensor_id']]['axis_names'] == ['batch', 'token']
     assert result['tensors'][ops[0]['forward_input_tensor_id']]['axis_names'] == ['batch', 'token', 'vocab']
     assert result['tensors'][ops[0]['forward_output_tensor_id']]['axis_names'] == []
+    # Check the actual shifted loss and RMSNorm adjoint shown to learners.
+    scores = vault.array(ops[0]['forward_input_tensor_id'])[0]
+    expected_logits = torch.from_numpy(scores.copy()).softmax(-1)
+    expected_logits[:-1] -= torch.nn.functional.one_hot(ids[0, 1:].cpu(), scores.shape[-1])
+    expected_logits[-1].zero_()
+    expected_logits /= ids.shape[-1] - 1
+    np.testing.assert_allclose(vault.array(ops[0]['grad_input_tensor_id'])[0], expected_logits.numpy(),
+                               rtol=1e-5, atol=1e-7)
+    assert r'\mathbf{1}' in ops[0]['formula_latex']
+    assert 'lookup' in ops[-1]['formula_latex']
+    assert ('aux' in ops[3]['formula_latex']) == apply
+    for op in ops:
+        if op['block'] not in {'input_ln', 'post_ln', 'final_norm'}:
+            continue
+        assert 'r^3' in op['formula_latex']
+        x = vault.array(op['forward_input_tensor_id'])
+        u = vault.array(op['grad_output_tensor_id']) * old[op['op_id'] + '.weight'].detach().cpu().numpy()
+        r = 1 / np.sqrt((x*x).mean(-1, keepdims=True) + original.config.rms_norm_eps)
+        expected_input = r*u - r**3*x*(x*u).mean(-1, keepdims=True)
+        np.testing.assert_allclose(vault.array(op['grad_input_tensor_id']), expected_input, rtol=2e-5, atol=5e-7)
     for op in ops:
         for slot, expected_tensor in zip(('forward_input_tensor_id', 'forward_output_tensor_id'), expected_forward[op['op_id']]):
             np.testing.assert_allclose(vault.array(op[slot]), expected_tensor.detach().cpu().numpy(), rtol=1e-6, atol=1e-7)

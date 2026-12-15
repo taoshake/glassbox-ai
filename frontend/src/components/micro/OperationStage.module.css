@@ -81,6 +81,8 @@
 }
 .attributes dt, .metrics dt { font-size: 12px; }
 .metrics dd, .attributes dd { font-size: 12px; }
+.attributes dd details > summary { margin: 0; color: var(--accent); }
+.attributes dd details code { display: block; max-height: 180px; overflow: auto; scrollbar-width: thin; }
 .comparison { min-width: 0; }
 .tableScroll { overflow-x: auto; }
 .tableScroll table { border-collapse: collapse; font-size: 12px; }

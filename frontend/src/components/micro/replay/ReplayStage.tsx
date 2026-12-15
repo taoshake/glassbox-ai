@@ -88,8 +88,8 @@ export default function ReplayStage({trace, op, slot, cursor, onSlot, onCoord, o
     data-trace-id={trace.trace_id} data-op-id={op.op_id} data-op-index={op.op_index}
     data-output-slot={binding.slot} data-coordinate={coord.join(',')} data-value={actual ?? undefined}
     data-status={frame ? 'ready' : current?.error ? 'error' : 'loading'} data-visible-instances={canvasAvailable ? instances : 0}>
-    <div className={styles.header}><div><h3>{op.display_name}</h3><p>{frame?.plan.explanation ?? op.zh_explain}</p></div>
-      <small title={op.op_id}>记录步号 {op.op_index} · {op.op_type}</small>
+    <div className={styles.header} title={`记录步号 ${op.op_index} · ${op.op_type} · ${op.op_id}`}>
+      <h3>{op.display_name}</h3><p>{frame?.plan.explanation ?? op.zh_explain}</p>
     </div>
     <div className={styles.controls}>
       {op.layer_idx !== null && layers.length > 1 && <label>模型层 <select aria-label="3D 回放模型层" value={op.layer_idx} onChange={e => onLayer(+e.target.value)}>
@@ -100,7 +100,7 @@ export default function ReplayStage({trace, op, slot, cursor, onSlot, onCoord, o
         {ref.shape[i] <= 64 ? <select value={coord[i]} aria-label={'3D 坐标：' + axis}
           onChange={e => changeAxis(i, +e.target.value)}>
           {Array.from({length:ref.shape[i]}, (_, n) => <option key={n} value={n}>
-            {axis === 'head' || axis === 'kv_head' ? `第 ${n+1} 个` : replayAxisText(context, ref, axis, n)}</option>)}
+            {axis === 'head' || axis === 'kv_head' || axis === 'selected_expert' ? `第 ${n+1} 个` : replayAxisText(context, ref, axis, n)}</option>)}
         </select> : <input type="number" aria-label={'3D 坐标：' + axis} min={0} max={ref.shape[i]-1}
           key={op.op_id + '/' + coord[i]} defaultValue={coord[i]} onBlur={e => {
             const n = e.currentTarget.valueAsNumber;
@@ -116,19 +116,25 @@ export default function ReplayStage({trace, op, slot, cursor, onSlot, onCoord, o
     </div>
     {current?.error && <p role="alert">{current.error} <button onClick={() => {setLoaded(undefined); setAttempt(n => n+1);}}>重新读取本步</button> <button onClick={onFallback}>回到二维</button></p>}
     {!frame && !current?.error && <p role="status" className={styles.status}>正在读取本次运算的张量…</p>}
-    <ReplayCanvas traceId={trace.trace_id} frame={frame} onPick={pick} onFallback={onFallback} onAvailableChange={setCanvasAvailable}/>
-    {frame && <details className={styles.windows}><summary>
-      {windows?.length ? '局部窗口（原始索引） · ' + windows.map(p => p.title + '：' +
-        (p.ref.shape.length > 1 ? `行 ${p.rows[0]}–${p.rows.at(-1)}/${p.ref.shape.at(-2)}，` : '') +
-        `列 ${p.cols[0]}–${p.cols.at(-1)}/${p.ref.shape.at(-1)}`).join(' · ') : '查看张量轴、槽位与绘制范围'}
-    </summary><ul>{frame.planes.map(p => <li key={p.key}><strong>{p.title}</strong> <code>{p.slot}</code> ·
-      {p.ref.axis_names.map(axisLabel).join(' × ') || '标量'} [{p.ref.shape.join(', ')}] ·
-      {p.coord.length > 2 && <> 固定前置坐标 [{p.coord.slice(0,-2).join(', ')}] · </>}
-      {p.ref.shape.length > 1 && <> 行 {p.rows[0]}–{p.rows.at(-1)} · </>}
-      列 {p.cols[0]}–{p.cols.at(-1)}，步长 1
-    </li>)}</ul></details>}
-    {operand && <p className={styles.operand}>{operand.title} · 原始坐标 [{operand.coord.join(', ')}]　
-      {operand.error ? <span role="alert">{operand.error} <button onClick={() => pickRetry?.()}>重试</button></span> : operand.value ?? '正在读取…'}</p>}
-    {frame && <ReplayExplanation key={key} context={context} frame={frame}/>}
+    <div className={styles.comparison}>
+      <div className={styles.visual}>
+        <ReplayCanvas traceId={trace.trace_id} frame={frame} onPick={pick} onFallback={onFallback} onAvailableChange={setCanvasAvailable}/>
+        {frame && <details className={styles.windows}><summary>
+          {windows?.length ? '局部窗口（原始索引） · ' + windows.map(p => p.title + '：' +
+            (p.ref.shape.length > 1 ? `行 ${p.rows[0]}–${p.rows.at(-1)}/${p.ref.shape.at(-2)}，` : '') +
+            `列 ${p.cols[0]}–${p.cols.at(-1)}/${p.ref.shape.at(-1)}`).join(' · ') : '查看张量轴、槽位与绘制范围'}
+        </summary><ul>{frame.planes.map(p => <li key={p.key}><strong>{p.title}</strong> <code>{p.slot}</code> ·
+          {p.ref.axis_names.map(axisLabel).join(' × ') || '标量'} [{p.ref.shape.join(', ')}] ·
+          {p.coord.length > 2 && <> 固定前置坐标 [{p.coord.slice(0,-2).join(', ')}] · </>}
+          {p.ref.shape.length > 1 && <> 行 {p.rows[0]}–{p.rows.at(-1)} · </>}
+          列 {p.cols[0]}–{p.cols.at(-1)}，步长 1
+        </li>)}</ul></details>}
+        {operand && <p className={styles.operand}>{operand.title} · 原始坐标 [{operand.coord.join(', ')}]　
+          {operand.error ? <span role="alert">{operand.error} <button onClick={() => pickRetry?.()}>重试</button></span> : operand.value ?? '正在读取…'}</p>}
+      </div>
+      <div className={styles.explainer}>
+        {frame && <ReplayExplanation key={key} context={context} frame={frame}/>}
+      </div>
+    </div>
   </section>;
 }

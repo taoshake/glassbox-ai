@@ -3,6 +3,7 @@ import { useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { OrthographicCamera } from 'three';
 import { cameraFit, initialCameraPosition, type WorldPoint } from './replayGeometry';
+import { cameraGestures, type DragMode } from '../../common/CameraGestures';
 
 interface Pose { position: WorldPoint; target: WorldPoint; magnification: number }
 let lastView: { traceId: string; pose: Pose } | undefined;
@@ -23,7 +24,7 @@ export function availableWebGL() {
   } catch { return false; }
 }
 
-export function ReplayOrbit({traceId, reset, onLost}: {traceId: string; reset: number; onLost: () => void}) {
+export function ReplayOrbit({traceId, reset, onLost, dragMode}: {traceId: string; reset: number; onLost: () => void; dragMode: DragMode}) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const {camera, size, invalidate, gl} = useThree();
   const fit = cameraFit(size.width,size.height);
@@ -53,7 +54,7 @@ export function ReplayOrbit({traceId, reset, onLost}: {traceId: string; reset: n
     invalidate();
   }, [camera, traceId, reset, fit, invalidate]);
 
-  return <OrbitControls ref={controls} makeDefault enableDamping={false}
+  return <OrbitControls ref={controls} makeDefault enableDamping={false} {...cameraGestures(dragMode)}
     minZoom={fit * .45} maxZoom={fit * 7} minPolarAngle={.08} maxPolarAngle={Math.PI * .87}
     onChange={() => {
       const current = active.current;

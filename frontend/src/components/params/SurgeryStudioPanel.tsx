@@ -8,6 +8,8 @@ import type {
   TokenDiffEntry, TopTokenCandidate, WeightEdit,
 } from '../../types/extended';
 import { formatScalar } from '../common/ScalarFormat';
+import { axisLabel } from '../micro/vectorSlice';
+import { KatexFormula } from '../common/KatexFormula';
 import { MatrixHeatmapGL } from '../webgl/MatrixHeatmapGL';
 import { ParamChart } from './ParamChart';
 import styles from './SurgeryStudio.module.css';
@@ -82,7 +84,7 @@ function AblationMatrix({ model, selected, onChange }: {
     { title: '整层', spec: { kind: 'layer' } }, { title: '注意力', spec: { kind: 'attn' } },
     { title: '前馈', spec: { kind: 'mlp' } },
     ...Array.from({ length: Number(num_attention_heads) }, (_, head_idx) => ({
-      title: `头 ${head_idx}`, spec: { kind: 'head' as const, head_idx },
+      title: `头 ${head_idx+1}`, spec: { kind: 'head' as const, head_idx },
     })),
     ...Array.from({ length: use_moe ? Number(num_experts) : 0 }, (_, expert_idx) => ({
       title: `专家 ${expert_idx}`, spec: { kind: 'expert' as const, expert_idx },
@@ -91,7 +93,7 @@ function AblationMatrix({ model, selected, onChange }: {
   const id = (item: AblationSpec) => [item.layer_idx, item.kind, item.head_idx, item.expert_idx].join('/');
   const checked = new Set(selected.map(id));
   return <div className={styles.scroll}><table className={styles.matrix}>
-    <caption className={styles.caption}>勾选要在手术轨中消融的结构</caption>
+    <caption className={styles.caption}>勾选要在副本中暂时关掉的部件。初次尝试可只关第 1 层的头 1，再比较预测。</caption>
     <thead><tr><th scope="col">层号</th>{columns.map(col => <th key={col.title} scope="col">{col.title}</th>)}</tr></thead>
     <tbody>{Array.from({ length: Number(num_hidden_layers) }, (_, layer_idx) => <tr key={layer_idx}>
       <th scope="row">第 {layer_idx + 1} 层</th>
@@ -125,7 +127,7 @@ function CandidateChart({ result }: { result: SurgeryResult }) {
   }, [result]);
   return <section className="panel"><h3>下一词元候选 <small>Top 10</small></h3>
     <ParamChart label="两轨前十候选词元概率对比" option={option} />
-    <small>空缺表示该词元未进入对应轨的前十名。</small>
+    <small>两次都用采样筛选前的全词表概率。柱子空缺表示这个词元没有进入对应一侧的前十名。下表用干预后减去干预前，单位是百分点。</small>
   </section>;
 }
 
@@ -168,7 +170,9 @@ function DeltaPlane({ tensorId }: { tensorId: string }) {
   if (!plane) return <p role="status">正在读取差值张量…</p>;
   const labels = (length: number) => Array.from({ length }, (_, i) => String(i * plane.step));
   return <><p title={tensorId}>检查点差值 · 形状 [{plane.shape.join(' × ')}] · 取样步长 {plane.step}</p>
-    <MatrixHeatmapGL data={plane.data} rows={plane.rows} cols={plane.cols} rowLabels={labels(plane.rows)} colLabels={labels(plane.cols)} /></>;
+    <MatrixHeatmapGL data={plane.data} rows={plane.rows} cols={plane.cols} rowLabels={labels(plane.rows)} colLabels={labels(plane.cols)}
+      originalCoord={(row,col)=>plane.shape.length===1 ? [col*plane.step] :
+        [...plane.shape.slice(0,-2).map(()=>0),row*plane.step,col*plane.step]} /></>;
 }
 
 function CheckpointChart({ points }: { points: CheckpointDelta[] }) {
@@ -185,6 +189,11 @@ function CheckpointChart({ points }: { points: CheckpointDelta[] }) {
   }), [points]);
   const selected = index !== null ? points[index] : undefined;
   return <section className="panel"><h3>逐层残差流差异 <small>Checkpoint Diff</small></h3>
+    <details className={styles.hint}>
+      <summary>怎样判断这一步改变了多少？</summary>
+      <KatexFormula latex={String.raw`\Delta = y_{\rm edited}-y_{\rm base},\quad d=\sqrt{\sum_i \Delta_i^2}`}/>
+      <p>每个格子用干预后的值减去基准值。曲线里的 L2 差异 d 衡量整张量一共变了多少。余弦相似度接近 1 表示方向相似，长度仍可能改变。</p>
+    </details>
     <ParamChart label="逐层残差检查点 L2 差异和余弦相似度" option={option} onDataClick={setIndex} />
     <label className={styles.checkpointPicker}>检查点差值热力图<select value={index ?? ''}
       onChange={e => setIndex(e.target.value === '' ? null : Number(e.target.value))}>
@@ -263,6 +272,7 @@ export function SurgeryStudioPanel({ model, parameters, weightEdits, added, onWe
     }
   };
   const editCount = weightEdits.length + activations.length + ablations.length;
+  const outdated = outcome && JSON.stringify(outcome.request)!==JSON.stringify(request);
   return <div className={styles.studio}>
     <section className="panel">
       <div className={styles.heading}><h3>权重单格手术 <small>Weight Edits · {weightEdits.length}</small></h3>
@@ -278,7 +288,7 @@ export function SurgeryStudioPanel({ model, parameters, weightEdits, added, onWe
             const selected = paramsByName.get(e.target.value)!;
             changeWeight(i, { param_name: selected.param_name, coord: selected.shape.map(() => 0) });
           }}>{parameters.map(p => <option key={p.param_name}>{p.param_name}</option>)}</select></label>
-          {edit.coord.map((v, axis) => <label key={axis}>{param?.axis_names[axis] ?? `轴 ${axis}`} 坐标<input type="number" min={0}
+          {edit.coord.map((v, axis) => <label key={axis}>{axisLabel(param?.axis_names[axis] ?? `轴 ${axis}`)} 坐标<input type="number" min={0}
             max={param ? param.shape[axis] - 1 : undefined} step={1} value={Number.isFinite(v) ? v : ''}
             onChange={e => changeWeight(i, { coord: edit.coord.map((n, a) => a === axis ? e.currentTarget.valueAsNumber : n) })} /></label>)}
           <OperationFields edit={edit} onChange={change => changeWeight(i, change)} />
@@ -316,7 +326,8 @@ export function SurgeryStudioPanel({ model, parameters, weightEdits, added, onWe
       </button>
       {(validation || error) && <div role="alert">{validation || error}</div>}
     </section>
-    {outcome && <div key={outcome.result.edited_trace_id} className={styles.studio}>
+    {outdated && !pending && <p className={styles.hint} role="status">干预清单或输入已改变。重新运行对比后查看新结果。</p>}
+    {outcome && !outdated && !pending && <div key={outcome.result.edited_trace_id} className={styles.studio}>
       <div className={styles.heading}><div><h2>双轨对比结果</h2>
         <small>本次运行「{outcome.request.text}」 · 权重 {outcome.request.weight_edits.length} 项 · 激活 {outcome.request.activation_edits.length} 项 · 消融 {outcome.request.ablations.length} 项</small>
       </div><button disabled={loadingTrace || pending} onClick={() => openEdited(outcome.result.edited_trace_id)}>在推理过程中打开手术结果 →</button></div>

@@ -357,7 +357,8 @@ export async function buildReplayScene(ctx: ReplayContext, provenance: Provenanc
     if (op.op_type === 'sampling.final_probs') {
       output.highlights = [[trace.next_token.sampled_token_id]];
       fact(plan, '本次最终选中', `「${trace.next_token.sampled_token_text}」 · 词元编号 ${trace.next_token.sampled_token_id}`);
-      fact(plan, '该词元的实际选择概率', trace.next_token.sampled_prob);
+      const greedy = trace.ops.find(step=>step.op_type==='sampling.temperature')?.attributes.do_sample===false;
+      fact(plan, greedy ? '该候选的模型概率（取最高分）' : '该候选的采样概率', trace.next_token.sampled_prob);
     }
   }
   signal.throwIfAborted();

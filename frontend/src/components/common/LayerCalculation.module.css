@@ -1,0 +1,12 @@
+.calculation { margin-top: 7px; font-size: 13px; display: grid; gap: 5px; min-width: 0; }
+.coordinates, .precision, .precision label { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.coordinates { flex-wrap: wrap; }
+.coordinates label { min-width: 0; display: grid; gap: 3px; flex: 1; font-size: 12px; color: var(--muted); }
+.coordinates label:last-child { flex: 0 0 74px; }
+.coordinates input, .coordinates select { min-width: 0; width: 100%; height: 33px; padding: 4px 7px; color: var(--ink); }
+.precision label { font-size: 12px; }
+.sum { padding: 4px 8px; background: white; border: 1px solid #dee8f8; border-radius: 8px; }
+.term { display: grid; gap: 4px; align-items: baseline; grid-template-columns: 14px auto minmax(60px,1fr); padding-block: 2px; }
+.term code { text-align: right; font-size: 12px; overflow-wrap: anywhere; }
+.term[data-result=true] { margin-top: 3px; padding-top: 5px; border-top: 1px solid var(--line); color: var(--accent); font-weight: 650; }
+.sum .link { font-size: 12px; color: var(--accent); border: 0; background: transparent; padding: 0; font-weight: 600; }

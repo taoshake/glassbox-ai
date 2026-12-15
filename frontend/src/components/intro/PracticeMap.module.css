@@ -1,0 +1,58 @@
+.practice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 30%, 320px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  --structure-height: clamp(246px, 36vh, 325px);
+}
+.canvas { display: grid; min-width: 0; }
+.practice:has([data-math-open]) { grid-template-columns:minmax(0,1fr); text-align:left; }
+.practice:has([data-math-open]) .coach { display:none; }
+.canvas > section { justify-content: space-between; }
+.canvas > p { align-self: center; padding: 24px; color: var(--muted); text-align: center; }
+.navigation, .navigation button, .progress, .hint, .feedback, .help, .restart {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.navigation { flex-wrap: wrap; }
+.navigation button, .navigation select {
+  font-size: 12px;
+  border-color: var(--tool-edge);
+  color: var(--canvas-ink);
+  background: var(--tool);
+  padding: 5px 7px;
+  height: 32px;
+}
+.navigation select { max-width: 113px; }
+.navigation option, .navigation optgroup { background: white; color: var(--ink); }
+.coach { display: grid; align-content: center; gap: 15px; padding: 20px; border-left: 1px solid var(--line); }
+.progress { font: 600 13px/1.3 var(--mono); color: var(--accent); }
+.progress i { height: 5px; flex: 1; border-radius: 3px; background: #dce6f4; }
+.progress i[data-filled=true] { background: var(--accent); }
+.progress span { margin-left: 5px; }
+.coach h3 { margin: 0; font-size: 19px; }
+.coach p { margin: 0; font-size: 14px; line-height: 1.65; }
+.coach strong { color: var(--accent); }
+.coach .hint, .coach .feedback { align-items: flex-start; margin-top: 11px; }
+.hint svg, .feedback svg { margin-top: 3px; flex: none; }
+.hint svg { color: var(--accent); }
+.coach .feedback { padding: 10px 12px; font-size: 13px; border-radius: 9px; background: #fff5e6; color: #80461c; }
+.coach .feedback[data-success=true] { background: #edf4ff; color: #244f96; }
+.help, .restart { justify-self: start; color: var(--accent); border-color: var(--line); font-size: 13px; }
+.restart { padding: 1px; border: 0; }
+@media (max-width: 830px) {
+  .practice { grid-template-columns: minmax(0,1fr); }
+  .coach {
+    grid-row: 1; grid-template-columns: minmax(0,1fr) auto; gap: 7px;
+    align-items: center; border-left: 0; border-bottom: 1px solid var(--line); padding: 13px;
+  }
+  .coach h3 { font-size: 17px; }
+  .coach .hint, .coach .feedback { font-size: 13px; margin-top: 6px; }
+  .coach .feedback { padding: 7px 9px; }
+  .coach > :not(.progress,.help,.restart) { grid-column: 1/-1; }
+  .help, .restart { grid-column: 2; grid-row: 1; font-size: 12px; }
+  .progress { max-width: 175px; }
+}

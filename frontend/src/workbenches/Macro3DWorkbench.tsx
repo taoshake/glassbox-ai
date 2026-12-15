@@ -1,10 +1,10 @@
 import { AdvancedHeading } from '../components/common/AdvancedHeading';
-import { SectionPrincipleStrip } from '../components/common/PrincipleCard';
 import { SECTION_GUIDES } from '../content/principleGuides';
 import structureCutawayArt from '../assets/illustrations/structure-cutaway.jpg';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { ArrowUpRight, Box, Columns2, GitFork, Layers3, SlidersHorizontal } from 'lucide-react';
-import { KatexFormula } from '../components/common/KatexFormula';
+import { OperationFormula } from '../components/common/OperationFormula';
+import { tensorName, traceEntries } from '../components/inspector/tensorCatalog';
 import { exactScalar, formatScalar } from '../components/common/ScalarFormat';
 import type { ComputeNode } from '../components/macro/graphBuilder';
 import { useAppStore } from '../store/useAppStore';
@@ -48,6 +48,7 @@ function Details({ trace, op, group, city, onSelect }: {
   const slots = [...op.outputs, ...op.params];
   const slot = slots.find(item => item.tensor_id === currentId) ?? op.outputs[0];
   const tensor = slot && trace.tensors[slot.tensor_id];
+  const label = tensor && tensorName(tensor,new Map(traceEntries(trace).map(entry=>[entry.id,entry])));
   const output = trace.tensors[op.outputs[0]?.tensor_id];
 
   return <>
@@ -56,17 +57,16 @@ function Details({ trace, op, group, city, onSelect }: {
       <span>{members.length} 个算子 · 合计 {formatScalar(group.durationMs, 3)} ms</span>
       <label>组内算子
         <select value={op.op_id} onChange={event => onSelect(event.target.value)}>
-          {members.map(member => <option key={member.op_id} value={member.op_id}>{member.op_id} · {member.display_name}</option>)}
+          {members.map(member => <option key={member.op_id} value={member.op_id}>第 {member.op_index + 1} 步 · {member.display_name}</option>)}
         </select>
       </label>
     </div>}
     <div className={styles.opHeader}>
-      <small>{op.layer_idx === null ? '模型级算子' : `第 ${op.layer_idx + 1} 层`} · {op.op_id}</small>
-      <h3>{op.display_name}</h3>
-      <code>{op.op_type}</code>
+      <small title={op.op_id}>{op.layer_idx === null ? '模型级算子' : `第 ${op.layer_idx + 1} 层`} · 第 {op.op_index + 1} 步</small>
+      <h3 title={op.op_type}>{op.display_name}</h3>
     </div>
     <p>{op.zh_explain}</p>
-    {op.formula_latex && <div className={styles.formula}><KatexFormula latex={op.formula_latex}/></div>}
+    <OperationFormula op={op} trace={trace}/>
     <dl className={styles.metrics}>
       <div><dt>输出形状</dt><dd>{output ? `[${output.shape.join(', ')}]` : '—'}</dd></div>
       <div><dt>输出 L2 范数</dt><dd title={output?.stats?.l2_norm != null ? exactScalar(output.stats.l2_norm) : undefined}>{formatScalar(output?.stats?.l2_norm ?? null, 5)}</dd></div>
@@ -81,7 +81,7 @@ function Details({ trace, op, group, city, onSelect }: {
           </option>)}
         </select>
       </label>}
-      {tensor && <code className={styles.tensorName} title={tensor.tensor_id}>{tensor.name} [{tensor.shape.join(', ')}]</code>}
+      {tensor && <span className={styles.tensorName} title={tensor.tensor_id}>{label} [{tensor.shape.join(' × ')}]</span>}
       <button disabled={!tensor} onClick={() => {
         if (!tensor) return;
         if (currentId !== tensor.tensor_id) onSelect(op.op_id, tensor.tensor_id);
@@ -106,6 +106,10 @@ export default function Macro3DWorkbench() {
   const trace = useAppStore(state => state.activeTrace);
   const selectedOpId = useAppStore(state => state.selectedOpId);
   const selectedTensorId = useAppStore(state => state.selectedTensorId);
+  const selectedCoord = useAppStore(state => state.selectedCoord);
+  const tensor = selectedTensorId && trace?.tensors[selectedTensorId];
+  const headAxis = tensor ? tensor.axis_names.indexOf('head') : -1;
+  const tokenAxis = tensor ? tensor.axis_names.findIndex(axis => axis === 'token' || axis === 'query_token') : -1;
   const selectOp = useAppStore(state => state.selectOp);
   const loading = useAppStore(state => state.loadingTrace);
   const [view, setView] = useState<View>('city');
@@ -124,13 +128,13 @@ export default function Macro3DWorkbench() {
   return <main className={styles.workbench}>
     <AdvancedHeading
       title="模型结构与计算图"
-      subtitle="从整机剖面到每个底层微算子，把神经网络的物理积木和真实数据依赖对照着看。"
+      subtitle="在三维模型中点开任意一层，再切到流程图，找出每一步用了哪些输入。"
+      guide={SECTION_GUIDES.tool_macro}
       illustration={structureCutawayArt}
       icon={Layers3}
     >
       {trace && <span>{new Set(trace.ops.flatMap(item => item.layer_idx === null ? [] : [item.layer_idx])).size} 层 · {trace.total_ops} 个算子</span>}
     </AdvancedHeading>
-    <SectionPrincipleStrip guide={SECTION_GUIDES.tool_macro} defaultOpen={false} />
     <div className={styles.views} role="group" aria-label="计算图视图">
       {views.map(({ id, label, icon: Icon }) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>
         <Icon size={16} aria-hidden/>{label}
@@ -142,7 +146,9 @@ export default function Macro3DWorkbench() {
           <ComputeGraph2D trace={trace} selectedOpId={selectedOpId} onSelect={select} onNodeChange={setGraphNode}/>
         </Suspense>}
         {view !== 'graph' && <Suspense fallback={<p className={styles.empty} role="status">正在加载模型结构…</p>}>
-          <StructureExplorer trace={trace} selectedOpId={selectedOpId} onSelect={select} onInspect={(id,coord) => {
+          <StructureExplorer trace={trace} selectedOpId={selectedOpId} onSelect={select}
+            entryOpId={view==='split' || op?.layer_idx!=null ? op?.op_id : undefined}
+            headIndex={selectedCoord?.[headAxis]} tokenIndex={selectedCoord?.[tokenAxis]} onInspect={(id,coord) => {
             const state = useAppStore.getState();
             state.jumpToWorkbench('stepper', id);
             const out = trace.ops.find(item => item.op_id === id)?.outputs[0];
@@ -165,7 +171,8 @@ export default function Macro3DWorkbench() {
       <summary>进阶数值工具 · 张量取值与矩阵乘法扫掠</summary>
       {showNumbers && <Suspense fallback={<p role="status">正在加载数值工具…</p>}>
         <div className={styles.layout}>
-          <TensorCity3D trace={trace} selectedOpId={selectedOpId} selectedTensorId={selectedTensorId} onSelect={select}/>
+          <TensorCity3D trace={trace} selectedOpId={selectedOpId} selectedTensorId={selectedTensorId}
+            selectedCoord={selectedCoord} onSelect={select}/>
           {op && <aside className={styles.details}><h2>所选数值模块</h2>
             <Details key={trace.trace_id + op.op_id} trace={trace} op={op} group={null} city onSelect={select}/></aside>}
         </div>

@@ -7,43 +7,42 @@ import type { StructureKind, StructurePart } from './structureTypes';
 import { opticalForm, plateProfile, type Finish } from './opticalForms';
 
 export const pigment = {
-  ink:'#252d48', steel:'#85899a', edge:'#687182', shell:'#b0d3ef',
-  blue:'#477eb4', brightBlue:'#a9dfff', violet:'#8776b5',
-  copper:'#c77b46', gold:'#e3b56a', residual:'#b96b41', idle:'#adabb0',
+  edge:'#617fa3', blue:'#155dce', violet:'#5745ba',
+  copper:'#d3651a', residual:'#ce4e1e',
 };
 
 export function colorFor(kind: StructureKind) {
-  if(kind==='loss' || kind==='target') return '#c5754b';
-  if(kind==='gradient') return '#9757c5';
-  if(kind==='optimizer' || kind==='moment' || kind==='weight') return '#4d858b';
+  if(kind==='loss' || kind==='target') return '#d85919';
+  if(kind==='gradient') return '#9942cc';
+  if(kind==='optimizer' || kind==='moment' || kind==='weight') return '#098990';
   if(['inputNorm','postNorm','finalNorm','vocabulary','embedding'].includes(kind)) return pigment.violet;
   if(kind==='residual') return pigment.residual;
   if(['gate','up','mix','down','router','expert','combine','sampling'].includes(kind)) return pigment.copper;
   return pigment.blue;
 }
 
-export const headColors=['#3979b9','#588e98','#7772ba','#578fba'];
+export const headColors=['#145acd','#007fa2','#5e40c7','#2678c3'];
 const finishes: Record<Finish,string>={
-  body:pigment.blue, metal:'#545a6c', ivory:'#f4ecda', brass:'#ddb779', optic:'#8dcbed',ink:'#26354f',
+  body:pigment.blue, metal:'#516686', ivory:'#fffdf4', brass:'#ffb44c', optic:'#73deff',ink:'#091734',
 };
-const neutral=new Color('#aaa9ac');
-const nightNeutral=new Color('#81869b'), sleeping=new Color('#a6a3a6');
+const neutral=new Color('#a2b2ca');
+const nightNeutral=new Color('#54627b'), sleeping=new Color('#979da6');
 
 function finishColor(finish: Finish, body:string, inactive=false, subdued=false, night=false) {
   const c=new Color(finish==='body'||finish==='optic' ? body : finishes[finish]);
-  if(finish==='optic') c.multiplyScalar(.83);
-  if(inactive) c.lerp(sleeping,.82);
-  if(subdued) c.lerp(night?nightNeutral:neutral,.54);
+  if(finish==='optic') c.multiplyScalar(.72);
+  if(inactive) c.lerp(sleeping,.91);
+  if(subdued) c.lerp(night?nightNeutral:neutral,.58);
   return c;
 }
 
 function Surface({finish,color}:{finish:Finish;color:Color|string}) {
-  if(finish==='optic') return <meshPhysicalMaterial color={color} roughness={.115} metalness={.26}
-    ior={1.53} clearcoat={1} clearcoatRoughness={.08} iridescence={.16} iridescenceIOR={1.28}/>;
-  if(finish==='body') return <meshPhysicalMaterial color={color} roughness={.33} metalness={.16}
-    clearcoat={.58} clearcoatRoughness={.23}/>;
+  if(finish==='optic') return <meshPhysicalMaterial color={color} roughness={.10} metalness={.32}
+    ior={1.62} clearcoat={1} clearcoatRoughness={.067} iridescence={.32} iridescenceIOR={1.37}/>;
+  if(finish==='body') return <meshPhysicalMaterial color={color} roughness={.32} metalness={.16}
+    clearcoat={.44} clearcoatRoughness={.26}/>;
   if(finish==='brass' || finish==='metal') return <meshStandardMaterial color={color}
-    roughness={finish==='brass'?.27:.38} metalness={finish==='brass'?.55:.42}/>;
+    roughness={finish==='brass'?.22:.30} metalness={finish==='brass'?.70:.62}/>;
   return <meshStandardMaterial color={color} roughness={.51} metalness={.065}/>;
 }
 
@@ -62,10 +61,16 @@ export function StructureGlyph({kind,partId,active,inactive,subdued,night,size=1
       <mesh key={finish} geometry={geometry} castShadow receiveShadow>
         <Surface finish={finish} color={finishColor(finish,body,inactive,subdued,night)}/>
       </mesh>)}
-    {active && <mesh position={[0,-.29,0]} rotation={[-Math.PI/2,0,0]}>
-      <ringGeometry args={[.494,.535,40]}/>
-      <meshBasicMaterial color={night?'#ffe1a0':'#7156ac'} toneMapped={false}/>
-    </mesh>}
+    {active && <group position={[0,-.252,0]} rotation={[-Math.PI/2,0,0]}>
+      <mesh>
+        <ringGeometry args={[.425,.534,64]}/>
+        <meshBasicMaterial color={night?'#ffe49a':'#6141cf'} toneMapped={false}/>
+      </mesh>
+      <mesh>
+        <ringGeometry args={[.534,.564,64]}/>
+        <meshBasicMaterial color="#ffffff" toneMapped={false}/>
+      </mesh>
+    </group>}
   </group>;
 }
 
@@ -83,7 +88,7 @@ function InstancedFinish({members,kind,width,traced,geometry,finish}:BankProps &
     const cols=Math.max(1,Math.min(count,Math.round(Math.sqrt(count*width/depth))));
     const rows=Math.ceil(count/cols), dx=width/cols,dz=depth/rows;
     const stamp=new Object3D();
-    stamp.scale.setScalar(Math.min(dx,dz,.79)*.99);
+    stamp.scale.setScalar(Math.min(dx,dz,.81)*1.09);
     members.forEach((part,i)=>{
       const row=Math.floor(i/cols),col=i%cols;
       stamp.position.set((col-(cols-1)/2)*dx,0,(row-(rows-1)/2)*dz);
@@ -127,7 +132,7 @@ export function Plate({w,d,h,at=[0,0,0],color,glass=false,rim=false}:{
     <extrudeGeometry args={[shape,settings]}/>
     {glass?<meshPhysicalMaterial color={color} transparent opacity={.255} depthWrite={false}
       roughness={.13} ior={1.52} clearcoat={1} clearcoatRoughness={.09} specularIntensity={.82}/>:
-      <meshStandardMaterial color={color} roughness={.40} metalness={.18}/>}
+      <meshStandardMaterial color={color} roughness={.31} metalness={.22}/>}
     {rim && <Edges color={glass?'#899faa':pigment.edge} threshold={29}/>}
   </mesh>;
 }

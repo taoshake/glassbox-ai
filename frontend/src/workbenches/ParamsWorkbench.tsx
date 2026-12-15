@@ -1,13 +1,13 @@
 /// <reference types="vite/client" />
 import { AdvancedHeading } from '../components/common/AdvancedHeading';
-import { SectionPrincipleStrip } from '../components/common/PrincipleCard';
 import { SECTION_GUIDES } from '../content/principleGuides';
 import weightSurgeryArt from '../assets/illustrations/weight-surgery.jpg';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowUpRight, Grid2X2, ListPlus, SlidersHorizontal } from 'lucide-react';
+import { Activity, ArrowUpRight, Grid2X2, ListPlus, ListTree, SlidersHorizontal } from 'lucide-react';
 import { api, fetchPlane } from '../api/client';
 import { extendedApi } from '../api/extended';
 import { exactScalar } from '../components/common/ScalarFormat';
+import { axisLabel } from '../components/micro/vectorSlice';
 import { TensorStatsPanel } from '../components/inspector/TensorStatsPanel';
 import { VirtualTensorGrid } from '../components/inspector/VirtualTensorGrid';
 import { ParamTree } from '../components/params/ParamTree';
@@ -49,7 +49,7 @@ function ParamUsage({ traceId, paramName }: { traceId: string; paramName: string
     {usage.value.ops.map(op => <button key={op.op_id} onClick={() => {
       jump('stepper', op.op_id);
     }}>
-      <span>{op.display_name} <small>#{op.op_index}</small><code>{op.op_type}</code></span>
+      <span title={op.op_type}>{op.display_name} <small>第 {op.op_index + 1} 步</small></span>
       <ArrowUpRight size={15} aria-label="在单步执行机中打开" />
     </button>)}
   </div> : <p className={styles.muted}>此次前向追踪没有使用该权重。</p>;
@@ -100,22 +100,21 @@ function WeightInspector({ param, modelId, onAdd }: {
   }, [vector, rows, cols, step]);
   const matrix = plane.value && {
     data: plane.value, rows, cols, selected, ...labels,
+    originalCoord: (row:number, col:number) => weightCoordinate(param.shape,row,col,step),
     onCellClick: (row: number, col: number) => selectCell(weightCoordinate(param.shape, row, col, step)),
   };
   return <div><div className={styles.inspector}>
     <div className={styles.stack}>
-      <section className="panel">
-        <div className={styles.sectionHeading}><h3>权重切片 <small>Float32</small></h3>
-          <label>切片精度 <select value={step} onChange={event => {
+      <div className={styles.sectionHeading}>
+        <small>{param.axis_names.map(axisLabel).join(' × ')} · {step === 1 ? '完整切片' : `每 ${step} 个坐标读取一个原始值`} · {rows} × {cols}</small>
+        {preview > 1 && <label>切片精度 <select value={step} onChange={event => {
             setStep(Number(event.target.value));
             setCoord(null);
           }}>
-            {preview > 1 && <option value={preview}>步长 {preview}× 预览</option>}
+            <option value={preview}>步长 {preview}× 预览</option>
             <option value={1}>原始 1×（无损）</option>
-          </select></label>
-        </div>
-        <small>{param.axis_names.join(' × ')} · {step === 1 ? '完整切片' : `每 ${step} 个坐标读取一个原始值`} · {rows} × {cols}</small>
-      </section>
+          </select></label>}
+      </div>
       {matrix ? <>
         <MatrixHeatmapGL {...matrix} />
         <VirtualTensorGrid {...matrix} step={step} />
@@ -148,12 +147,19 @@ const tabs = [
   { id: 'surgery', title: '手术台', icon: SlidersHorizontal },
 ] as const;
 
+function ParameterHeading() {
+  return <AdvancedHeading title="参数解剖与手术台"
+    subtitle="点选权重矩阵中的一个格子，查看原始值，或在副本中修改它并对比预测。"
+    guide={SECTION_GUIDES.tool_params} illustration={weightSurgeryArt} icon={SlidersHorizontal} />;
+}
+
 function Atlas({ model }: { model: ModelSummary }) {
   const params = useRead(useCallback(() => api.parameters(model.model_id), [model.model_id]));
   const selectedName = useAppStore(state => state.selectedParamName);
   const select = useAppStore(state => state.selectParam);
   const [tab, setTab] = useState<typeof tabs[number]['id']>('matrix');
   const [visitedSurgery, setVisitedSurgery] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [edits, setEdits] = useState<WeightEdit[]>([]);
   const [added, setAdded] = useState<WeightEdit | null>(null);
   const selected = selectedName === null ? params.value?.[0] : params.value?.find(p => p.param_name === selectedName);
@@ -167,13 +173,18 @@ function Atlas({ model }: { model: ModelSummary }) {
     setVisitedSurgery(true);
     setTab('surgery');
   }
-  if (!params.value) return <main className="workspace"><AdvancedHeading title="参数解剖与手术台" subtitle="透视模型 state_dict 权重矩阵、SVD 奇异值谱与词嵌入语义空间，在隔离副本上安全做因果手术。" illustration={weightSurgeryArt} icon={SlidersHorizontal} />
+  if (!params.value) return <main><ParameterHeading />
     <section className="panel"><Loading message="正在读取模型的参数目录…" {...params} /></section></main>;
-  return <div className="workbench">
-    <ParamTree parameters={params.value} selectedName={selected?.param_name ?? null} onSelect={select} />
-    <main className={`workspace ${styles.workspace}`}>
-      <AdvancedHeading title="参数解剖与手术台" subtitle="透视模型 state_dict 权重矩阵、SVD 奇异值谱与词嵌入语义空间，在隔离副本上安全做因果手术。" illustration={weightSurgeryArt} icon={SlidersHorizontal}>{model.name}</AdvancedHeading>
-      <SectionPrincipleStrip guide={SECTION_GUIDES.tool_params} defaultOpen={false} />
+  return <main className={styles.atlas}>
+    <ParameterHeading />
+    <div className={styles.catalog}>
+    <button type="button" className={styles.catalogToggle} aria-expanded={catalogOpen}
+      onClick={()=>setCatalogOpen(!catalogOpen)}><ListTree size={16}/>{catalogOpen?'收起':'打开'}参数目录</button>
+    <ParamTree parameters={params.value} selectedName={selected?.param_name ?? null} onSelect={name=>{
+      select(name);
+      setCatalogOpen(false);
+    }} />
+    <div className={styles.workspace}>
       <div className={styles.tabs} role="group" aria-label="参数分析视图">
         {tabs.map(({ id, title, icon: Icon }) => <button key={id} aria-pressed={id === tab}
           onClick={() => id === 'surgery' ? openSurgery() : setTab(id)}><Icon size={16} /> {title}</button>)}
@@ -194,15 +205,16 @@ function Atlas({ model }: { model: ModelSummary }) {
       {visitedSurgery && <div hidden={tab !== 'surgery'}>
         <SurgeryStudioPanel model={model} parameters={params.value} weightEdits={edits} added={added} onWeightEditsChange={next => { setAdded(null); setEdits(next); }} />
       </div>}
-    </main>
-  </div>;
+    </div>
+    </div>
+  </main>;
 }
 
 export default function ParamsWorkbench() {
   const model = useAppStore(state => state.models.find(item => item.model_id === state.activeModelId));
   const jump = useAppStore(state => state.jumpToWorkbench);
   return model ? <Atlas key={model.model_id} model={model} />
-    : <main className="workspace"><AdvancedHeading title="参数解剖与手术台" subtitle="透视模型 state_dict 权重矩阵、SVD 奇异值谱与词嵌入语义空间，在隔离副本上安全做因果手术。" illustration={weightSurgeryArt} icon={SlidersHorizontal} /><div className="panel">
+    : <main><ParameterHeading /><div className="panel">
       <p>请先加载模型以查看参数。</p><button onClick={() => jump('models')}>打开模型中心</button>
     </div></main>;
 }

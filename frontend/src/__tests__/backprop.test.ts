@@ -11,6 +11,7 @@ import { planeCoordinate, TensorPlaneViewer } from '../components/backprop/Tenso
 import { readVectorColumns, VectorValues } from '../components/backprop/VectorValues';
 import { buildTrainingGraph, trainingPath } from '../components/backprop/trainingGraph';
 import { trainingLinks } from '../components/backprop/TrainingLayerNetwork';
+import { LossRule, ModuleRule } from '../components/backprop/TrainingFormula';
 import BackpropWorkbench from '../workbenches/BackpropWorkbench';
 
 function inputMarkup(form: string, name: string) {
@@ -44,6 +45,30 @@ function operation(index: number, name: string, input: string | null): BackwardO
 }
 
 describe('训练流程图', () => {
+  it('各前向模块的公式可排版，专家前馈使用路由权重', () => {
+    for (const name of ['embed_tokens','input_ln','self_attn','post_ln','mlp','final_norm','lm_head','loss']) {
+      const html=renderToStaticMarkup(createElement(ModuleRule,{op:operation(0,name,null),backward:false}));
+      expect(html).toContain('katex-mathml');
+      expect(html).not.toContain('katex-error');
+    }
+    const op=operation(0,'mlp',null);
+    op.param_grads.push({param_name:'model.layers.0.mlp.experts.0.up_proj.weight',
+      grad_tensor_id:'gradient',grad_l2_norm:0,grad_max_abs:0});
+    const html=renderToStaticMarkup(createElement(ModuleRule,{op,backward:false}));
+    expect(html).toContain('路由权重');
+    expect(html).not.toContain('katex-error');
+  });
+  it('从句末切换到损失时使用最后一对有效目标，概率下溢时保留后端损失', () => {
+    const tokens=['我','爱','数学'].map((display,id)=>({id,token:display,display,byte_length:0,utf8_bytes:[]}));
+    const result={tokens,per_token_loss:[
+      {target_token:tokens[1],target_prob:.5,nll_loss:.693147},
+      {target_token:tokens[2],target_prob:0,nll_loss:120},
+    ]};
+    const html=renderToStaticMarkup(createElement(LossRule,{result,position:2}));
+    expect(html).toContain('读到「爱」后预测「数学」');
+    expect(html).toContain('120.000000');
+    expect(html).not.toContain('Infinity');
+  });
   it('注意力的词元路径在反传时调转方向，逐词元模块始终只连同一位置', () => {
     const ops = ['input_ln', 'self_attn', 'post_ln', 'mlp'].map((block, i) => operation(i, block, null));
     const positions = [4, 5, 6];

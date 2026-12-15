@@ -31,18 +31,23 @@ function AdamWCell({ backwardId, paramName, coord }: {
   if (!cell) return <p role="status">正在读取 AdamW 单元格…</p>;
   return <section className={styles.cell} aria-label="AdamW 单元格核对">
     <div className={styles.heading}><h3>单元格更新 <code>[{coord.join(', ')}]</code></h3>
-      <span className={styles.verification} data-exact={cell.verification_error === 0} title="verification_error">
+      <span className={styles.verification} data-exact={cell.verification_error === 0} title="旧权重加上实测变化量，再与新权重相减，取差的绝对值">
         核对误差 {exactScalar(cell.verification_error)}
       </span>
     </div>
-    <p className={styles.meta}>第 {cell.step_num} 步 · 学习率 {exactScalar(cell.lr)} · β₁ {exactScalar(cell.beta1)}
+    <p className={styles.meta}>校正步数 t = {cell.step_num} · 学习率 η = {exactScalar(cell.lr)} · β₁ {exactScalar(cell.beta1)}
       {' · β₂ '}{exactScalar(cell.beta2)} · ε {exactScalar(cell.eps)} · 权重衰减 λ {exactScalar(cell.weight_decay)}</p>
-    <p className={styles.insight}>梯度 g = {formatScalar(cell.grad)}，{cell.grad === 0 ? '这一坐标没有梯度推动' : `为降低损失，梯度项让权重${cell.grad > 0 ? '减小' : '增大'}`}；计入权重衰减，实际变化 ΔW = {formatScalar(cell.delta_w)}。
-      {cell.step_num === 1 && '第 1 步动量从零起步，偏差校正后，若梯度绝对值远大于 ε，自适应项就沿梯度反方向迈出约一个学习率 lr；衰减很小时，ΔW 因此接近 ±lr。'}</p>
-    <KatexFormula latex={String.raw`m_t=\beta_1m_{t-1}+(1-\beta_1)g,\quad v_t=\beta_2v_{t-1}+(1-\beta_2)g^2`} />
+    <p className={styles.insight}>这个权重从 <b>{formatScalar(cell.w_old)}</b> 变为 <b>{formatScalar(cell.w_new)}</b>，实际变化 ΔW = {formatScalar(cell.delta_w)}。
+      本步裁剪后的梯度 g = {formatScalar(cell.grad)}，{cell.grad === 0 ? '自适应项为零。' : `自适应项使权重${cell.grad > 0 ? '减小' : '增大'}。`}还要计入权重衰减，才得到最终结果。</p>
+    <strong>先记录方向和大小</strong>
+    <KatexFormula latex={String.raw`\begin{aligned}m_t&=\beta_1m_{t-1}+(1-\beta_1)g\\v_t&=\beta_2v_{t-1}+(1-\beta_2)g^2\end{aligned}`} />
+    <p className={styles.meta}>m 累积梯度，v 累积梯度平方。β₁ 和 β₂ 分别控制保留多少历史。本页的两项历史都从 0 开始。</p>
+    <strong>再校正零初值的影响</strong>
     <KatexFormula latex={String.raw`\hat m_t=\frac{m_t}{1-\beta_1^t},\quad \hat v_t=\frac{v_t}{1-\beta_2^t}`} />
-    <KatexFormula latex={String.raw`W_{\mathrm{new}}=W_{\mathrm{old}}-\eta\lambda W_{\mathrm{old}}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}`} />
-    <p className={styles.meta}>单步追踪将上一步的 m 和 v 初始化为零，使用设定的步数 t 进行偏置校正。</p>
+    <p className={styles.meta}>带帽的 m 和 v 是校正后的值。这里的 t 是设置中指定的校正步数，本次只做一次更新。</p>
+    <strong>最后合并衰减和自适应调整</strong>
+    <KatexFormula latex={String.raw`W_{\mathrm{new}}=(1-\eta\lambda)W_{\mathrm{old}}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}`} />
+    <p className={styles.meta}>η 控制更新幅度，λ 决定衰减强度。分母中的 ε 避免除以零。对照下方两项，看它们各改变了多少。</p>
     <dl className={styles.values}>{formatAdamWTerms(cell).map(({ field, label, value }) =>
       <div key={field}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <p>代入本次更新 <code className={styles.equation}>{cell.formula_substituted}</code></p>
@@ -109,14 +114,16 @@ export function AdamWInspector({ result, field, name, onSelect }: {
   const param = params.find(item => item.param_name === (name ?? 'model.embed_tokens.weight')) ?? params[0];
   return <section className={`panel ${styles.inspector}`}>
     {param ? <>
-      {field === 'gradient' && <p className={styles.meta}>全局梯度范数由 {formatScalar(result.grad_global_norm_before_clip)}
-        {' 变为 '}{formatScalar(result.grad_global_norm_after_clip)}，裁剪系数为 {formatScalar(result.clip_coef)}。</p>}
+      {field === 'gradient' && <div className={styles.insight}>
+        <KatexFormula latex={String.raw`g=c\,g_{\rm raw},\qquad c=\min\left(1,\frac{C}{\lVert g_{\rm raw}\rVert_2+10^{-6}}\right)`} />
+        把所有参数的原始梯度放在一起量长度。C 是裁剪阈值，每个梯度都乘以同一个系数 c = {formatScalar(result.clip_coef)}。
+        整体长度由 {formatScalar(result.grad_global_norm_before_clip)} 变为 {formatScalar(result.grad_global_norm_after_clip)}。</div>}
       <div className={styles.controls}><label>查看参数 <select value={param.param_name} onChange={event => onSelect(event.target.value)}>
         {params.map(item => <option key={item.param_name}>{item.param_name}</option>)}</select></label>
         <label>排序 <select value={sort} onChange={event => setSort(event.target.value)}>
           <option value="original">模型顺序</option><option value="update">变化量范数降序</option></select></label></div>
       <WeightVector key={param.param_name} result={result} param={param} field={field} />
-      <small>此参数的梯度范数 {formatScalar(param.grad_norm)} · 更新范数 {formatScalar(param.update_norm)} · 更新 / 权重 {formatScalar(param.update_to_weight_ratio)}</small>
+      <small>此参数裁剪后的梯度范数 {formatScalar(param.grad_norm)} · 更新范数 {formatScalar(param.update_norm)} · 更新范数 / 旧权重范数 {formatScalar(param.update_to_weight_ratio)}</small>
     </> : <p>本次追踪没有返回可检查的参数。</p>}
   </section>;
 }

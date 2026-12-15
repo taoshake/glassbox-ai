@@ -61,21 +61,21 @@ export function wireCurve(wire: Wire): Curve<Vector3> {
 export function wireStyle(kind: Wire['kind'], relation: Relation, dark: boolean) {
   const focused = relation === 'incoming' || relation === 'outgoing';
   const base = dark ? {
-    flow: '#9caec6', route: '#e4ac74', residual: '#ffb870', gradient: '#cc98ee', update: '#71d4d5',
+    flow: '#91c0eb', route: '#f9b877', residual: '#ff9947', gradient: '#ce91fc', update: '#57d4ca',
   } : {
-    flow: '#798698', route: '#a26b36', residual: '#b36025', gradient: '#9456ab', update: '#31818a',
+    flow: '#516e98', route: '#b5641a', residual: '#d1611c', gradient: '#893eb9', update: '#117784',
   };
   const emphasis = dark ? {
-    flow: '#c2f4ff', route: '#ffe0b3', residual: '#ffd088', gradient: '#f5c8ff', update: '#b1fff2',
+    flow: '#73e2ff', route: '#ffd9a4', residual: '#ffd088', gradient: '#f5c8ff', update: '#b1fff2',
   } : {
-    flow: '#237ca6', route: '#aa5a1b', residual: '#c76116', gradient: '#9b39b5', update: '#167c7c',
+    flow: '#1566d2', route: '#ab4e10', residual: '#cf500c', gradient: '#9b39b5', update: '#067878',
   };
   if (relation === 'idle') return {color: dark ? '#687182' : '#b5b5be', radius: .013};
-  if (relation === 'context') return {color: dark ? '#69768b' : '#a9afbc', radius: .016};
-  if (!focused) return {color: base[kind], radius: kind === 'residual' ? .030 : .024};
+  if (relation === 'context') return {color: dark ? '#536a88' : '#98aeca', radius: .012};
+  if (!focused) return {color: base[kind], radius: kind === 'residual' ? .031 : .021};
   return {
-    color: relation === 'outgoing' && kind === 'flow' ? (dark ? '#bea3ff' : '#6e49a8') : emphasis[kind],
-    radius: .044,
+    color: relation === 'outgoing' && kind === 'flow' ? (dark ? '#c39fff' : '#7444d3') : emphasis[kind],
+    radius: .036,
   };
 }
 

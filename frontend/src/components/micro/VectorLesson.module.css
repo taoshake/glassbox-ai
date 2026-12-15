@@ -25,6 +25,10 @@
 .vectorTable thead th { white-space: nowrap; }
 .vectorTable th:first-child { text-align: left; white-space: nowrap; }
 .rowLabel { margin-left: 6px; color: var(--muted); }
+.lessonResult { display: block; font: 650 14px/1.6 'Microsoft YaHei UI', sans-serif; color: #1746a3; }
+.tryAgain { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px;
+  padding: 10px 12px; font-size: 13px; border-radius: 8px; background: var(--surface-soft); }
+.tryAgain button { flex: none; color: var(--accent); }
 .vectorTable tbody td, .vectorTable tbody th { font-family: Consolas, ui-monospace, monospace; }
 .vectorTable tbody tr[data-focused] { background: var(--accent-soft); }
 .vectorTable tbody tr[data-focused] th { box-shadow: inset 2px 0 var(--accent); }

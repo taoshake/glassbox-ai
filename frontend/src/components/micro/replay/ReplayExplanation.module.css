@@ -1,4 +1,16 @@
 .block { min-width: 0; margin: 9px 0 0; }
+.block:first-child { margin-top: 0; }
+.block h3 { font-size: 17px; }
+.block .block { margin-block: 12px; padding-top: 11px; border-top: 1px solid var(--line); }
+.block .block p { color: var(--muted); font-size: 13px; }
+.result {
+  display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  border-radius: 9px; background: var(--surface-soft); padding: 8px 10px; margin-bottom: 9px;
+  color: var(--muted); font-size: 13px;
+}
+.result strong { color: var(--accent); font: 650 19px/1.4 var(--mono); overflow-wrap: anywhere; }
+.equation { padding-block: 4px; }
+.scroll tr:hover { background: var(--surface-soft); }
 .block h4 { color: var(--ink); font-size: 14px; margin: 0 0 4px; }
 .block p { margin: 3px 0 7px; }
 .equation, .paging { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 15px; margin-block: 5px; }
@@ -6,7 +18,7 @@
 .equation code { color: var(--accent); }
 .scroll { overflow: auto; max-height: 240px; border: 1px solid var(--line); border-radius: 6px; }
 .scroll table { border-collapse: separate; border-spacing: 0; width: 100%; }
-.scroll th, .scroll td { padding: 4px 7px; border-bottom: 1px solid var(--line); text-align: right; font-size: 12px; white-space: nowrap; }
+.scroll th, .scroll td { padding: 5px; border-bottom: 1px solid var(--line); text-align: right; font-size: 12px; white-space: nowrap; }
 .scroll th:first-child { text-align: left; }
 .scroll thead th { position: sticky; top: 0; color: var(--muted); background: var(--surface-soft); }
 .paging button { padding: 2px 7px; font-size: 12px; }

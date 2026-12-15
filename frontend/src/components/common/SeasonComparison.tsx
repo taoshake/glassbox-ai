@@ -17,7 +17,9 @@ export default function SeasonComparison({ close }: { close: () => void }) {
   const [cell, setCell] = useState<[number, number] | null>(null);
   const [exact, setExact] = useState(false);
   const [openVector, setOpenVector] = useState<string>();
-  const openModelInference = useAppStore(s => s.openModelInference);
+  const openLessonTrace = useAppStore(s => s.openLessonTrace);
+  const [opening,setOpening] = useState(false);
+  const [openError,setOpenError] = useState('');
   useEffect(() => { void startSeasonExperiment(); }, []);
   if (!result) return <div className={styles.body}>
     <p>用独立的小模型学习「四季接龙」，分别在第 0 步和第 100 步用「{seasonPrompt}」预测下一个词元。</p>
@@ -30,7 +32,7 @@ export default function SeasonComparison({ close }: { close: () => void }) {
   const format = (value: number) => exact ? exactScalar(value) : formatScalar(value, 5);
   const samples = [{label: '训练前 · 第 0 步', value: before}, {label: '训练后 · 第 100 步', value: after}];
   return <div className={styles.body}>
-    <p>训练文本是「{result.corpus}」。两次给同一个模型输入「{seasonPrompt}」，看它能否接出原文的「{target.display}」。</p>
+    <p>用「{result.corpus}」训练同一个小模型。前后都输入「{seasonPrompt}」，看它给原文中下一个词元「{target.display}」多少概率。</p>
     <div className={styles.views} role="group" aria-label="训练前后观察内容">
       {views.map(v => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v}</button>)}
     </div>
@@ -65,9 +67,18 @@ export default function SeasonComparison({ close }: { close: () => void }) {
         <MatrixHeatmapGL data={s.value.attention[head]} rows={labels.length} cols={labels.length}
           rowLabels={labels} colLabels={labels} probabilityScale selected={cell} onCellClick={(r,c) => setCell([r,c])} />
       </div>)}</div>
-      {cell && <p className={styles.cell}>位置 {cell[0]}「{labels[cell[0]]}」对位置 {cell[1]}「{labels[cell[1]]}」的注意力：
+      {cell && <p className={styles.cell}>第 {cell[0]+1} 个词元「{labels[cell[0]]}」分给第 {cell[1]+1} 个词元「{labels[cell[1]]}」的注意力
         {samples.map(s => <span key={s.label}>{s.label} <code>{exactScalar(s.value.attention[head][cell[0] * labels.length + cell[1]])}</code></span>)}</p>}
     </>}
-    <button className="primary" onClick={() => { close(); void openModelInference(result.modelId, seasonPrompt); }}>用这个四季模型去推理 →</button>
+    <button className="primary" disabled={opening} onClick={async()=>{
+      setOpening(true);
+      setOpenError('');
+      try {
+        if (await openLessonTrace(after.trace)) close();
+      } catch (reason) {
+        setOpenError(reason instanceof Error ? reason.message : '打开训练后记录失败，请重试。');
+      } finally { setOpening(false); }
+    }}>{opening?'正在打开训练后记录…':'在推理页看这次预测 →'}</button>
+    {openError && <p role="alert">{openError}</p>}
   </div>;
 }

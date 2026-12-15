@@ -39,6 +39,7 @@
 
 .presets {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 4px;
 }
@@ -75,9 +76,14 @@
   position: relative;
   width: 100%;
   height: clamp(380px, 56vh, 620px);
-  background: #f8f7fc;
+  background:radial-gradient(circle,#8daac737 .8px,transparent 1px) 0 0 / 18px 18px,
+    radial-gradient(ellipse at 48% 54%,#fff,#f4f8ff 65%,#e8f1fe);
   overflow: hidden;
+  touch-action: none;
+  cursor: grab;
 }
+.stage:active { cursor: grabbing; }
+.stage[data-drag-mode=pan] { cursor: move; }
 
 .unavailable {
   height: 100%;
@@ -186,11 +192,11 @@
   padding: 2px 7px;
   overflow: hidden;
   text-overflow: ellipsis;
-  border: 1px solid #d5cfdf;
+  border: 1px solid #ccdaec;
   border-radius: 5px;
   background: #ffffffed;
-  color: #45415e;
+  color: #364d70;
   font-size: 11px;
   white-space: nowrap;
 }
-.moduleLabel { border-color: #afa0da; background: #ede8ff; color: #493293; font-weight: 650; }
+.moduleLabel { border-color: #a7c3f4; background: #e6f0ff; color: #154791; font-weight: 650; }

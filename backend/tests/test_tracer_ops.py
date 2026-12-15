@@ -211,4 +211,44 @@ def test_greedy_sampling_with_extended_lm_head():
     logits = _out(vault, ops["lm_head.proj"])[0]
     for name in ("sampling.temperature", "sampling.repetition_penalty", "sampling.top_k", "sampling.top_p"):
         np.testing.assert_array_equal(_out(vault, ops[name]), logits)
+        assert ops[name]["formula_latex"] == "y=x"
+    assert r"\arg\max" in ops["sampling.final_probs"]["formula_latex"]
     json.dumps(trace, allow_nan=False)
+
+
+@pytest.mark.parametrize(("k", "normalize"), [(1, True), (2, True), (2, False)])
+def test_routing_and_sampling_lessons_follow_the_record(k, normalize):
+    cfg = make_config("minimind-micro-moe", {
+        "num_hidden_layers": 1, "max_position_embeddings": 16,
+        "num_key_value_heads": 4, "num_experts_per_tok": k, "norm_topk_prob": normalize,
+    })
+    tokenizer = Tokenizer()
+    tokens = tokenizer.tokenize("我爱数学")["tokens"]
+    ids = [token["id"] for token in tokens]
+    vault = TensorVault()
+    tracer = InstrumentedMiniMind(MiniMindForCausalLM(cfg).eval(), vault, "mdl_lessons")
+    summary = tracer.run(ids, tokens, {"temperature": 1, "top_k": cfg.vocab_size, "top_p": 1})
+    ops = {op["op_type"]: op for op in summary["ops"]}
+    for name in ("sampling.temperature", "sampling.repetition_penalty", "sampling.top_k", "sampling.top_p"):
+        assert ops[name]["formula_latex"] == "y=x"
+        np.testing.assert_array_equal(_out(vault, ops[name]), vault.array(ops[name]["inputs"][0]["tensor_id"]))
+    for name in ("attn.gqa_repeat_k", "attn.gqa_repeat_v"):
+        assert "一一对应" in ops[name]["zh_explain"]
+    select = ops["moe.topk_select"]
+    weights = _out(vault, select, "weights")
+    indices = _out(vault, select, "indices").astype(int)
+    chosen = np.take_along_axis(_out(vault, ops["moe.router_softmax"]), indices, axis=1)
+    if not normalize:
+        expected, formula = chosen, "w_e=p_e"
+    elif k == 1:
+        expected, formula = np.ones_like(chosen), "w_e=1"
+    else:
+        expected, formula = chosen / (chosen.sum(1, keepdims=True) + 1e-20), r"\sum_{j\in I}"
+    assert formula in select["formula_latex"]
+    np.testing.assert_allclose(weights, expected, atol=1e-7)
+    # A new request on this same tracer must not inherit the previous bypass.
+    sampled = tracer.run(ids, tokens, {"top_k": 2, "top_p": .7, "repetition_penalty": 1.25})
+    active = {op["op_type"]: op for op in sampled["ops"]}
+    for name in ("sampling.temperature", "sampling.repetition_penalty", "sampling.top_k", "sampling.top_p"):
+        assert active[name]["formula_latex"] != "y=x"
+    assert r"\sim" in active["sampling.final_probs"]["formula_latex"]

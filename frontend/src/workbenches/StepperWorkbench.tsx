@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, List, Pause, Play, Route, Waypoints } from 'lucide-react';
+import { BookOpen, Box, ChevronDown, ChevronLeft, ChevronRight, List, Pause, Play, Route, Waypoints } from 'lucide-react';
 import { GraphBreadcrumbs, LessonGraph } from '../components/common/LessonGraph';
 import { SectionPrincipleStrip } from '../components/common/PrincipleCard';
+import { OperationFormula } from '../components/common/OperationFormula';
 import { SECTION_GUIDES } from '../content/principleGuides';
 import { buildInferenceTree, inferenceDiagram, type GraphTarget } from '../components/micro/inferenceGraph';
 import { GraphTensorValues } from '../components/micro/VectorLesson';
@@ -25,6 +26,11 @@ const categoryNames = {
 };
 const ReplayStage = lazy(() => import('../components/micro/replay/ReplayStage'));
 const StructureExplorer = lazy(() => import('../components/macro/StructureExplorer'));
+const attentionLabels: Record<string, string> = {
+  'attn.qk_matmul': '打分', 'attn.qk_scale': '缩放', 'attn.causal_mask': '遮住未来',
+  'attn.softmax_max': '取最大值', 'attn.softmax_exp': '求指数', 'attn.softmax_prob': '转成概率',
+  'attn.pv_matmul': '加权求和',
+};
 type Category = keyof typeof categoryNames;
 const blockNames: Record<string, string> = {
   embedding: '词嵌入', input_layernorm: '输入归一化', self_attn: '注意力',
@@ -104,6 +110,19 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
   const [fullPrecision, setFullPrecision] = useState(false);
   const tape = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const replayEntered = useRef(false);
+  const replayVisible = replay && !!reading && !showTrajectory && !structureView;
+  useEffect(() => {
+    if (!replayVisible) replayEntered.current = false;
+  }, [replayVisible]);
+  const handleReplayReady = useCallback((id: string | null) => {
+    setReadyOp(id);
+    if (!id || replayEntered.current) return;
+    replayEntered.current = true;
+    // The lazily loaded canvas now occupies its final height. Keep subsequent
+    // step changes still, including while reading the table below the scene.
+    requestAnimationFrame(() => stage.current?.scrollIntoView({block: 'start'}));
+  }, []);
   const currentRow = useRef<HTMLButtonElement>(null);
   const current = trace.ops.find(op => op.op_id === selectedId) ?? trace.ops[0];
   const routed = current.attributes.routed_tokens;
@@ -202,6 +221,10 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
   const selectStructureOp = useCallback((id: string, tensorId?: string, coord?: number[]) => {
     const op = trace.ops.find(item => item.op_id === id);
     if (!op) return;
+    const tensor = tensorId ? trace.tensors[tensorId] : undefined;
+    const headAxis = tensor?.axis_names.indexOf('head') ?? -1;
+    const head = headAxis >= 0 ? coord?.[headAxis] : undefined;
+    if (head !== undefined) setCursor(old => old.head === head ? old : {...old,head});
     useAppStore.setState({selectedOpId:id, selectedTensorId:tensorId ?? op.outputs[0]?.tensor_id ?? null,
       selectedCoord:coord ?? null, selectedParamName:null});
   }, [trace]);
@@ -216,7 +239,10 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
       setCursor(old => ({...old,...outputCursor(trace.tensors[binding.tensor_id],op,binding.slot,coord)}));
       selectStructureOp(id, binding.tensor_id, coord);
     }
-    requestAnimationFrame(() => stage.current?.focus({preventScroll: true}));
+    requestAnimationFrame(() => {
+      stage.current?.focus({preventScroll: true});
+      if (!numeric) stage.current?.scrollIntoView({block: 'start'});
+    });
   }
 
   useEffect(() => {
@@ -334,10 +360,10 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
         openGuide(kind);
       }}><span>{i + 1}</span>{title}</button>);
 
-  return <section className={styles.workbench} aria-label="推理步骤">
+  return <section className={styles.workbench} aria-label="推理步骤" data-compact-lesson={!structureView && !showTrajectory && !atOverview || undefined}>
     <div className={styles.heading}>
       <div className={styles.views} role="group" aria-label="观察方式">
-        <button aria-pressed={structureView && !showTrajectory} onClick={() => openStructure(!!reading && !showTrajectory)}>模型结构 3D</button>
+        <button aria-pressed={structureView && !showTrajectory} onClick={() => openStructure(!!reading && !showTrajectory)}><Box size={16}/>模型结构 3D</button>
         {firstNetwork && atOverview && !showTrajectory && <button className={styles.mobileNetwork}
           onClick={() => openFirstNetwork(cursor.token ?? trace.tokens.length - 1)}>打开第 {firstNetwork.layerIndex + 1} 层网络</button>}
         <button className={firstNetwork && atOverview && !showTrajectory ? styles.overviewTab : undefined}
@@ -345,21 +371,26 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
         <button aria-pressed={showTrajectory} onClick={() => { setStructureView(false); setPlaying(false); setShowTape(false); setShowTrajectory(true); }}><Route size={15}/> 追踪一个词元</button>
       </div>
       {!showTrajectory && <div className={styles.browse}>
-        {!atOverview && <details className={styles.guideMenu}><summary>新手导览</summary>
-          <div className={styles.guide} role="group" aria-label="新手三步导览">{guideStops}</div>
+        {!atOverview && <details className={styles.guideMenu}><summary aria-label="新手导览" title="新手导览"><BookOpen size={16}/><span>新手导览</span><ChevronDown size={13}/></summary>
+          <div className={styles.guide} role="group" aria-label="新手三步导览">{guideStops}
+            {trace.ops.some(op => op.op_type === attentionSequence[0]) && <button onClick={event => {
+              event.currentTarget.closest('details')!.open = false;
+              startAttentionReplay();
+            }}>注意力七步 · 逐格读数</button>}
+          </div>
         </details>}
-        <button aria-expanded={showTape} aria-controls="operation-tape" onClick={() => {
+        <button aria-label="步骤目录" title="步骤目录" aria-expanded={showTape} aria-controls="operation-tape" onClick={() => {
         if (showTape) { setCategory('All'); setQuery(''); }
         if (structureView) {setStructureView(false); openValues(current);}
         setPlaying(false); setShowTape(!showTape);
-      }}><List size={15}/> 步骤目录</button></div>}
+      }}><List size={16}/><span>步骤目录</span></button></div>}
     </div>
     {structureView ? <Suspense fallback={<p role="status">正在打开整机结构…</p>}>
       <StructureExplorer trace={trace} selectedOpId={selectedId} entryOpId={structureEntry} headIndex={cursor.head}
         tokenIndex={cursor.token} onSelect={selectStructureOp} onInspect={inspectStructureOp}
         onNumeric={(id,coord) => inspectStructureOp(id,coord,true)} />
     </Suspense> : showTrajectory ? <>
-      <SectionPrincipleStrip guide={SECTION_GUIDES.stepper_trajectory} defaultOpen />
+      <SectionPrincipleStrip guide={SECTION_GUIDES.stepper_trajectory} defaultOpen={false} />
       <TrajectoryTracker trace={trace} onSelectOp={selectCheckpoint} initialToken={trackerToken}
         onTokenChange={token => setCursor(previous => ({...previous, token}))}
         networkEntry={firstNetwork && {layerNumber: firstNetwork.layerIndex + 1, open: openFirstNetwork}}/>
@@ -389,9 +420,9 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
               const selected = op.op_id === current.op_id;
               const shapes = op.outputs.map(slot => trace.tensors[slot.tensor_id]?.shape.join('×') ?? '—');
               return <button key={op.op_id} ref={selected ? currentRow : undefined} className={styles.opRow} aria-pressed={selected} onClick={() => { choose(op); setShowTape(false); }}>
-                <span><code>{op.op_id}</code><small title={op.duration_ms + ' ms'}>{formatScalar(op.duration_ms, 3)} ms</small></span>
+                <span><code title={op.op_id}>第 {op.op_index + 1} 步</code><small title={op.duration_ms + ' ms'}>{formatScalar(op.duration_ms, 3)} ms</small></span>
                 <strong>{op.display_name}</strong>
-                <small>#{op.op_index + 1} · {op.layer_idx === null ? '全局' : `第 ${op.layer_idx + 1} 层`} · {shapes.join(' / ')}</small>
+                <small>{op.layer_idx === null ? '全局' : `第 ${op.layer_idx + 1} 层`} · {shapes.join(' / ')}</small>
                 {op.delta.comparable && <small className={styles.delta} title="这一步前后向量的整体变化幅度（L2 欧氏距离）">Δ L2 {formatScalar(op.delta.l2_diff, 4)}</small>}
               </button>;
             })}
@@ -404,8 +435,8 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
           <GraphBreadcrumbs items={crumbs}/>
           {reading.kind === 'values' ? <>
             {current.op_type === 'lm_head.proj' && trace.ops.some(op => op.op_type === 'sampling.final_probs') && <div className={styles.lessonNote}>
-              词表里每个候选都有一个分数。这个分数再经温度、候选筛选和归一化，才得到抽取词元的概率。
-              <button onClick={() => openGuide('sampling.final_probs')}>看「{trace.next_token.sampled_token_text}」的最终采样概率 →</button>
+              这里显示原始分数。下一阶段会按本次设置处理这些分数，再换算成概率。
+              <button onClick={() => openGuide('sampling.final_probs')}>看「{trace.next_token.sampled_token_text}」的最终概率 →</button>
             </div>}
             <div className={styles.transport} role="group" aria-label="执行磁带播放控制">
               <div className={styles.progress}><strong>第 {current.op_index + 1} / {trace.ops.length} 步</strong><span>{groupName(current)}</span></div>
@@ -421,15 +452,25 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
                 {[400, 1000, 2000].map(ms => <option key={ms} value={ms}>{ms / 1000} 秒</option>)}
               </select></label>}
             </div>
+            <details className={styles.formula}>
+              <summary>这一步的公式与符号 <span>{current.display_name.split(' (')[0]}</span></summary>
+              <OperationFormula op={current} trace={trace}/>
+            </details>
             {replay && <div className={styles.replayRoute}>
-              {attentionLayer !== null ? <><strong>注意力七步 · {visible.findIndex(item => item.op_id === current.op_id) + 1} / {visible.length}</strong>
+              {attentionLayer !== null ? <><strong>注意力七步</strong>
+                <div className={styles.sequence} role="group" aria-label="注意力七步">
+                  {visible.map((item,i)=><button key={item.op_id} aria-pressed={item.op_id === current.op_id}
+                    title={item.display_name} onClick={()=>choose(item)}>
+                    <span>{i+1}</span>{attentionLabels[item.op_type] ?? item.display_name}
+                  </button>)}
+                </div>
                 <button onClick={() => { pause(); setAttentionLayer(null); }}>返回完整记录</button></> :
                 <button onClick={startAttentionReplay}>注意力七步</button>}
             </div>}
             <div onPointerDownCapture={() => setPlaying(false)}>
               {replay ? <Suspense fallback={<p role="status">正在打开 3D 回放…</p>}>
                 <ReplayStage trace={trace} op={current} slot={slot} cursor={cursor} onSlot={selectSlot}
-                  onCoord={setReplayCoord} onReady={setReadyOp} onPause={pause} onFallback={() => showTwoDimensions(false)}
+                  onCoord={setReplayCoord} onReady={handleReplayReady} onPause={pause} onFallback={() => showTwoDimensions(false)}
                   onLayer={layer => {
                     const target = replayPeers(trace.ops, current).find(op => op.layer_idx === layer);
                     if (!target) return;
@@ -446,7 +487,7 @@ function TraceStepper({trace}: {trace: TraceSummary}) {
             trace={trace} op={scope.ops[0]} cursor={cursor} fullPrecision={fullPrecision} onPrecision={setFullPrecision}
             onMove={(axis, value) => setCursor(previous => ({...previous, [axis]: value}))}/>}
         </> : network && flowLayer !== scope.id ? <InferenceLayerNetwork key={scope.id}
-          network={network} tokens={trace.tokens} crumbs={crumbs} point={layerPoint}
+          network={network} trace={trace} onInspect={inspectStructureOp} crumbs={crumbs} point={layerPoint}
           token={Math.min(trace.tokens.length - 1, cursor.token ?? trace.tokens.length - 1)}
           head={Math.min(network.heads - 1, cursor.head ?? 0)}
           onSelect={(point, token, head) => {

@@ -172,13 +172,16 @@ function projection(f: Form, kind: 'query'|'key'|'value') {
 }
 
 function head(f: Form) {
-  f.add('body',turned([[0,-.265],[.27,-.265],[.32,-.21],[.32,-.145],[.39,-.115],[.39,-.035],
-    [.335,.01],[.335,.105],[.292,.145],[0,.145]]),[0,0,0],[.25,0,0]);
-  f.add('brass',torus(.316,.025),[0,.103,.026],[-quarterTurn+.25,0,0]);
-  f.add('ink',drum(.266,.275,.043),[0,.146,.039],[.25,0,0]);
-  f.add('optic',lens(.24,.125),[0,.172,.046],[.25,0,0]);
-  f.add('ink',drum(.121,.139,.025),[0,.274,.074],[.25,0,0]);
-  f.add('optic',lens(.10,.034),[0,.291,.078],[.25,0,0]);
+  // The stationary socket holds a wider, tilted optical barrel. Engraved
+  // rings and the dark pupil remain readable when the carriage is closed.
+  f.add('ink',drum(.29,.37,.093),[0,-.213,0]);
+  f.add('body',turned([[0,-.20],[.29,-.20],[.345,-.158],[.345,-.115],[.4,-.087],[.40,-.024],
+    [.366,.015],[.366,.125],[.32,.16],[0,.16]]),[0,0,0],[.32,0,0]);
+  f.add('brass',torus(.34,.018),[0,.121,.04],[-quarterTurn+.32,0,0]);
+  f.add('ink',drum(.305,.325,.036),[0,.157,.052],[.32,0,0]);
+  f.add('optic',lens(.275,.15),[0,.18,.060],[.32,0,0]);
+  f.add('ink',drum(.145,.17,.041),[0,.296,.098],[.32,0,0]);
+  f.add('optic',lens(.109,.032),[0,.322,.107],[.32,0,0]);
 }
 
 function branch(f: Form, diverge: boolean) {
@@ -215,7 +218,9 @@ function taper(f: Form, release: boolean) {
 }
 
 function junction(f: Form, multiply: boolean) {
-  f.add('body',drum(.405,.36,.18,multiply?4:8),[0,-.01,0],[0,multiply?0:Math.PI/8,0]);
+  const corners=multiply?4:8, angle=multiply?0:Math.PI/8;
+  f.add('metal',drum(.32,.37,.117,corners),[0,-.142,0],[0,angle,0]);
+  f.add('body',drum(.453,.39,.18,corners),[0,-.01,0],[0,angle,0]);
   if(multiply) {
     for(const a of [-Math.PI/4,Math.PI/4]) f.add('ivory',sheet(.55,.095,.035,.025),[0,.104,0],[0,a,0]);
   } else {

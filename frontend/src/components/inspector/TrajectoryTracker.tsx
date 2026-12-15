@@ -19,10 +19,10 @@ function trajectoryChart(labels: string[], series: LineSeriesOption[]): EChartsO
   return {
     legend: { type: 'scroll', top: 0 },
     tooltip: { trigger: 'axis', confine: true },
-    grid: { left: 10, right: 12, top: 36, bottom: 56, containLabel: true },
-    xAxis: { type: 'category', data: labels, axisLabel: { formatter: (label: string) => label.split(' · ')[0] } },
+    grid: { left: 15, right: 22, top: 34, bottom: labels.length > 8 ? 46 : 14, containLabel: true },
+    xAxis: { type: 'category', data: labels, axisLabel: { hideOverlap: true, formatter: (label: string) => label.replace(' · ', '\n') } },
     yAxis: { type: 'value', scale: true },
-    dataZoom: [{ type: 'slider', height: 18, bottom: 8, showDetail: false, filterMode: 'none' }],
+    dataZoom: labels.length <= 8 ? [] : [{ type: 'slider', height: 18, bottom: 8, showDetail: false, filterMode: 'none' }],
     series,
   };
 }
@@ -36,8 +36,8 @@ interface TrackerProps {
   onSelectOp: (opId: string, tokenIndex: number, dim?: number) => void;
 }
 
-function TrajectoryCurves({ result, trace, onSelectOp }: TrackerProps & { result: TrajectoryResult }) {
-  const [showCurves, setShowCurves] = useState(false);
+function TrajectoryCurves({ result, trace, onSelectOp, expanded }: TrackerProps & { result: TrajectoryResult; expanded: boolean }) {
+  const [chart, setChart] = useState<'values' | 'norms'>('values');
   const [exact, setExact] = useState(false);
   const names = useMemo(() => new Map(trace.ops.map(op => [op.op_id, op.display_name])), [trace.ops]);
   const selectPoint = useCallback((index: number) => {
@@ -45,9 +45,11 @@ function TrajectoryCurves({ result, trace, onSelectOp }: TrackerProps & { result
     if (point) onSelectOp(point.op_id, result.token_idx);
   }, [result, onSelectOp]);
   const [values, norms] = useMemo(() => {
-    const labels = result.points.map(point => [
-      point.op_id, ...(point.layer_idx === null ? [] : [`第 ${point.layer_idx + 1} 层`]), names.get(point.op_id) ?? point.op_type,
-    ].join(' · '));
+    const labels = result.points.map(point => {
+      const name = names.get(point.op_id) ?? point.op_type;
+      const layer = point.layer_idx === null ? '' : `第 ${point.layer_idx + 1} 层 · `;
+      return layer + name.replace(/\s*\(.+\)$/, '');
+    });
     return [
       trajectoryChart(labels, result.dims.map((dim, i) =>
         traceLine(`维度 ${dim}`, result.points.map(point => plotValue(point.values[i]))))),
@@ -61,6 +63,18 @@ function TrajectoryCurves({ result, trace, onSelectOp }: TrackerProps & { result
     return exact && typeof value === 'number' ? exactScalar(value) : formatScalar(value, 6);
   }
   return <>
+    <div className="trajectory-chart">
+      <div className="tools">
+        <strong>「{trace.tokens[result.token_idx]?.display}」的变化</strong>
+        <button aria-pressed={chart==='values'} onClick={()=>setChart('values')}>各维度数值</button>
+        <button aria-pressed={chart==='norms'} onClick={()=>setChart('norms')}>向量长度与变化量</button>
+      </div>
+      <p className="trajectory-hint">{chart === 'values'
+        ? '每条线跟踪向量里的一个分量。点曲线上的圆点，查看这一步的原始向量。'
+        : '向量长度用 L2 范数表示。相邻两步的长度相减，可以看出向量变长还是变短。'}</p>
+      <StepperChart option={chart==='values' ? values : norms} label={chart==='values' ? '词元各维度的跨层演化曲线' : '词元向量的 L2 范数及相邻检查点的范数差'} onPointClick={selectPoint} />
+    </div>
+    {expanded && <>
     <div className="trajectory-heading"><h3>同一个词元，经过各步后的数值</h3>
       <label><input type="checkbox" checked={exact} onChange={event => setExact(event.target.checked)} /> 完整数值</label>
     </div>
@@ -77,24 +91,18 @@ function TrajectoryCurves({ result, trace, onSelectOp }: TrackerProps & { result
           onClick={() => onSelectOp(point.op_id, result.token_idx, result.dims[i])}>{numberText(value)}</button></td>)}
       </tr>)}</tbody>
     </table></div>
-    <button type="button" className="trajectory-curves" aria-expanded={showCurves} onClick={() => setShowCurves(open => !open)}>
-      {showCurves ? '收起变化曲线' : '查看变化曲线和向量长度'}</button>
-    {showCurves && <>
-    <h4>隐藏维度数值</h4>
-    <StepperChart option={values} label="词元各维度的跨层演化曲线" onPointClick={selectPoint} />
-    <h4>向量 L2 范数与相邻变化量</h4>
-    <StepperChart option={norms} label="词元向量的 L2 范数及相邻检查点的范数差" onPointClick={selectPoint} />
     </>}
   </>;
 }
 
 interface QueryProps extends TrackerProps {
+  expanded: boolean;
   token: number;
   dims: number[];
   stage: Stage;
 }
 
-function TrajectoryQuery({ trace, token, dims, stage, onSelectOp }: QueryProps) {
+function TrajectoryQuery({ expanded, trace, token, dims, stage, onSelectOp }: QueryProps) {
   const [result, setResult] = useState<TrajectoryResult | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -111,7 +119,7 @@ function TrajectoryQuery({ trace, token, dims, stage, onSelectOp }: QueryProps) 
   if (error) return <p role="alert">{error} <button onClick={() => setAttempt(n => n + 1)}>重试</button></p>;
   if (!result) return <p role="status">正在读取跨层轨迹…</p>;
   if (!result.points.length) return <p>本次执行没有符合所选范围的检查点。</p>;
-  return <TrajectoryCurves result={result} trace={trace} onSelectOp={onSelectOp} />;
+  return <TrajectoryCurves expanded={expanded} result={result} trace={trace} onSelectOp={onSelectOp} />;
 }
 
 export function TrajectoryTracker({ trace, onSelectOp, initialToken = 0, onTokenChange, networkEntry }: TrackerProps & {
@@ -149,10 +157,11 @@ export function TrajectoryTracker({ trace, onSelectOp, initialToken = 0, onToken
     setAdded(old => old.filter(value => value !== dim));
     setRemoved(old => [...old, dim]);
   };
-  return <section className="panel" data-lesson-path="true" aria-label="跨层维度轨迹追踪器">
+  return <section className="panel tracker" data-lesson-path="true" aria-label="跨层维度轨迹追踪器">
+    <div className="tracker-top"><div>
     <h2>跟着一个词元穿过模型</h2>
     <p>{networkEntry ? '先选一个词元，进入层网络后就能找到它在矩阵中的那一行。' : '选择词元，展开记录可以比较同一分量经过不同运算后的值。'}</p>
-    <div className="tools">
+    </div><div className="tools">
       <label>选择词元 <select value={token} onChange={event => {
         const index = Number(event.target.value);
         setToken(index);
@@ -162,9 +171,9 @@ export function TrajectoryTracker({ trace, onSelectOp, initialToken = 0, onToken
       </select></label>
       {networkEntry && trace.tokens[token] && <button className="primary" onClick={() => networkEntry.open(token)}>
         在第 {networkEntry.layerNumber} 层网络中看「{trace.tokens[token].display}」</button>}
-    </div>
-    <details style={{marginTop: 11}} onToggle={event => setShowRecords(event.currentTarget.open)}>
-      <summary>查看跨层数值和变化曲线</summary>
+    </div></div>
+    <details className="track-options" onToggle={event => setShowRecords(event.currentTarget.open)}>
+      <summary>查看跨层数值和变化曲线设置</summary>
       {showRecords && <>
         <div className="tools">
           <label>检查范围 <select value={stage} onChange={event => setStage(event.target.value as Stage)}>
@@ -182,9 +191,9 @@ export function TrajectoryTracker({ trace, onSelectOp, initialToken = 0, onToken
           </form>
         </div>
         <small>自动纳入已置顶的隐藏维度{width === undefined ? '。' : `，当前编号范围为 0 至 ${width - 1}。`}</small>
-        {!trace.tokens.length ? <p>当前记录没有可追踪的词元。</p> : !dims.length ? <p>添加一个维度以查看轨迹。</p> :
-          <TrajectoryQuery key={`${trace.trace_id}/${token}/${stage}/${dims.join(',')}`} trace={trace} token={token} dims={dims} stage={stage} onSelectOp={onSelectOp} />}
       </>}
     </details>
+        {!trace.tokens.length ? <p>当前记录没有可追踪的词元。</p> : !dims.length ? <p>添加一个维度以查看轨迹。</p> :
+          <TrajectoryQuery expanded={showRecords} key={`${trace.trace_id}/${token}/${stage}/${dims.join(',')}`} trace={trace} token={token} dims={dims} stage={stage} onSelectOp={onSelectOp} />}
   </section>;
 }

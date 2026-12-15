@@ -1,9 +1,11 @@
+import { ExperimentPlan } from './ExperimentPlan';
 import { useMemo, useState, type FormEvent } from 'react';
 import type { EChartsOption } from 'echarts';
 import { extendedApi } from '../../api/extended';
+import { KatexFormula } from '../common/KatexFormula';
 import type { LogitLensCandidate, PrecisionCompareResult, PrecisionModeResult } from '../../types/extended';
 import { formatPrecisionError, probabilityShift } from './precision';
-import { formatPercent, InterpChart, styles, useExperiment, type PanelProps } from './shared';
+import { ChangedSettings, formatPercent, InterpChart, styles, useExperiment, type PanelProps } from './shared';
 
 const modes = ['fp16', 'bf16', 'int8'] as const;
 const layerMetrics = {
@@ -97,7 +99,7 @@ function PredictionTable({ result }: { result: PrecisionCompareResult }) {
 export function PrecisionLensPanel({ modelId, promptText, addBos }: PanelProps) {
   const [text, setText] = useState(promptText);
   const [precisions, setPrecisions] = useState<readonly (typeof modes[number])[]>(modes);
-  const { result, busy, error, run } = useExperiment<PrecisionCompareResult>();
+  const { result, busy, error, run, changed } = useExperiment<PrecisionCompareResult>([text,precisions]);
   function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !text.length || !precisions.length) return;
@@ -120,11 +122,21 @@ export function PrecisionLensPanel({ modelId, promptText, addBos }: PanelProps) 
     </form>
     {busy && <p role="status">正在计算 FP32 基线与所选精度的逐层误差…</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
-    {!busy && !result && !error && <p className={styles.empty}>选择精度并运行对比，查看误差从哪一层开始积累。</p>}
+    {!busy && !precisions.length && <p className={styles.empty}>至少勾选一种精度，才能与 FP32 对比。</p>}
+    {!busy && changed && precisions.length>0 && <ChangedSettings/>}
+    {!busy && !result && !error && !changed && precisions.length>0 && <ExperimentPlan kind="precision"/>}
     {result && <>
       <section className={styles.section}>
         <h3>精度总览 <small>{result.baseline.toUpperCase()} 基线</small></h3>
-        <p>末位置的 Top-1 与 KL 散度衡量预测分布的变化。其余指标比较所有位置的输出 Logits。</p>
+        <p>Top-1 表示末位置首选的词元，KL 散度越小，整个末位置分布越接近 FP32。其余指标对比所有位置的候选分数。</p>
+        <details className={styles.formulas}>
+          <summary>误差、相似度和信噪比怎么算？</summary>
+          <KatexFormula latex={String.raw`e=x-y,\quad \lVert e\rVert_2=\sqrt{\sum_i e_i^2},\quad e_{\max}=\max_i|e_i|`}/>
+          <KatexFormula latex={String.raw`\cos(x,y)=\frac{x^\top y}{\lVert x\rVert_2\lVert y\rVert_2},\quad \mathrm{SNR}=20\log_{10}\frac{\lVert x\rVert_2}{\lVert e\rVert_2}`}/>
+          <p>x 是 FP32 结果，y 是所选精度的结果。L2 衡量整体差异，最大绝对误差看变化最大的一个数。余弦越接近 1，方向越相似。信噪比越高，相对误差通常越小。</p>
+          <KatexFormula latex={String.raw`D_{\mathrm{KL}}(p\parallel q)=\sum_i p_i\ln\frac{p_i}{q_i}`}/>
+          <p>p 是 FP32 对整个词表的预测概率，q 是所选精度的预测概率。两者都取最后一个输入位置。</p>
+        </details>
         <div className={styles.metrics}>{Object.entries(result.results).map(([mode, measurement]) =>
           <PrecisionCard key={mode} mode={mode} measurement={measurement} />)}</div>
         {result.results.int8 && <small>INT8 使用逐行对称量化的二维权重，反量化后执行前向计算。</small>}

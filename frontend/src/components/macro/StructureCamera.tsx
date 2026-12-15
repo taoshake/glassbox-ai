@@ -3,6 +3,7 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { MathUtils, OrthographicCamera, Spherical, Vector3 } from 'three';
 import { cameraFrame, type PlacedPart, type StructureSpace } from './structureSpace';
+import { cameraGestures, type DragMode } from '../common/CameraGestures';
 
 interface Shot {
   start: number;
@@ -14,13 +15,16 @@ interface Shot {
   zoomTo: number;
 }
 
-export function StructureCamera({space, revision, part, lost, reducedMotion}: {
-  space: StructureSpace; revision: number; part?: PlacedPart; lost: () => void; reducedMotion: boolean;
+export function StructureCamera({space, revision, part, lost, reducedMotion, overhead, dragMode, surface}: {
+  space: StructureSpace; revision: number; part?: PlacedPart; lost: () => void; reducedMotion: boolean; overhead: boolean;
+  dragMode: DragMode; surface?: HTMLElement;
 }) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const {camera, size, invalidate, gl} = useThree();
   const shot = useRef<Shot | null>(null);
   const lastViewport = useRef('');
+  const manual=useRef(false);
+  const lastFrame=useRef<{key:string;zoom:number}|null>(null);
   const orbit = useRef(new Spherical());
 
   useEffect(() => {
@@ -32,15 +36,24 @@ export function StructureCamera({space, revision, part, lost, reducedMotion}: {
   useLayoutEffect(() => {
     const control = controls.current;
     if (!(camera instanceof OrthographicCamera) || !control || !size.width || !size.height) return;
-    const frame = cameraFrame(space,size,part);
+    const frame = cameraFrame(space,size,part,overhead);
     const center = new Vector3(...frame.center);
     const distance = Math.max(space.width + space.depth,18);
     const offset = new Vector3(...frame.direction).normalize().multiplyScalar(distance);
     const viewportKey = size.width + '/' + size.height;
+    const key=[revision,space.focus?.stage.id,part?.part.id,overhead,space.width,space.depth].join('/');
+    const previous=lastFrame.current;
+    lastFrame.current={key,zoom:frame.zoom};
+    if(previous?.key!==key)manual.current=false;
     camera.far = distance * 6;
     control.minZoom = frame.zoom * .30;
     control.maxZoom = frame.zoom * 10;
-    if (lastViewport.current !== viewportKey || reducedMotion) {
+    if (manual.current && previous) {
+      // Opening the wide view or folding the navigator changes the viewport.
+      // Keep the user's orbit and pan target while refitting the zoom.
+      camera.zoom*=frame.zoom/previous.zoom;
+      control.update();
+    } else if (lastViewport.current !== viewportKey || reducedMotion) {
       shot.current = null;
       control.target.copy(center);
       camera.position.copy(center).add(offset);
@@ -57,7 +70,7 @@ export function StructureCamera({space, revision, part, lost, reducedMotion}: {
     lastViewport.current = viewportKey;
     camera.updateProjectionMatrix();
     invalidate();
-  },[camera,space,size.width,size.height,part,revision,reducedMotion,invalidate]);
+  },[camera,space,size.width,size.height,part,revision,reducedMotion,overhead,invalidate]);
 
   useFrame(() => {
     const move = shot.current, control = controls.current;
@@ -75,6 +88,7 @@ export function StructureCamera({space, revision, part, lost, reducedMotion}: {
     else shot.current = null;
   },-1);
 
-  return <OrbitControls ref={controls} makeDefault enableDamping={false} onStart={() => { shot.current = null; }}
+  return <OrbitControls ref={controls} makeDefault {...cameraGestures(dragMode)} domElement={surface}
+    enableDamping={false} onStart={() => { shot.current = null;manual.current=true; }}
     minPolarAngle={.08} maxPolarAngle={Math.PI*.48}/>;
 }

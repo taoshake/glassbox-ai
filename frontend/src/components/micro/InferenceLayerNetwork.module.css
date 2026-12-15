@@ -18,17 +18,17 @@
   --word-space: clamp(40px, 4.25vw, 66px);
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #fbfaff;
+  background: radial-gradient(circle,#b7c9e35c .75px,transparent 1px) 0 0/15px 15px, linear-gradient(#f6faff,#eef5ff);
 }
 .plotHead, .row { display: grid; grid-template-columns: var(--word-space) repeat(5, minmax(0, 1fr)); align-items: center; }
-.plotHead { padding: 6px 0; border-bottom: 1px solid var(--line); }
-.plotHead > * { text-align: center; color: var(--muted); font-size: 11px; font-weight: 500; }
+.plotHead { padding: 9px 0; border-bottom: 1px solid var(--line); background: var(--surface-soft); }
+.plotHead > * { text-align: center; color: var(--muted); font-size: 12px; font-weight: 550; }
 .plotHead strong[data-active=true] { color: var(--accent); font-weight: 700; }
 .plotBody { position: relative; }
 .wires { position: absolute; top: 0; left: var(--word-space); width: calc(100% - var(--word-space)); height: 100%; pointer-events: none; overflow: visible; }
 .wires path { fill: none; vector-effect: non-scaling-stroke; }
 .line { stroke: #c1c3db; stroke-width: 1.15; }
-.activeLine { stroke: #7163bf; stroke-width: 1.8; }
+.activeLine { stroke: var(--accent); stroke-width: 2.2; }
 .skip { stroke: #ac643f; stroke-width: 1.35; stroke-dasharray: 4 3; }
 .row { position: relative; }
 .word { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; padding-left: 4px; color: var(--muted); font-size: 12px; }
@@ -38,15 +38,15 @@
   display: grid; place-items: center; justify-self: center;
   width: min(100%, 35px); height: 32px; padding: 0; border: 0; background: transparent;
 }
-.row button i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #77718f; background: #efedf8; }
+.row button i { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid #77718f; background: #efedf8; box-shadow: inset 0 2px 3px #fff, 0 2px 3px #25569720; }
 .row button[data-stage=head] i { border-color: #517ba6; background: #dae8fa; }
 .row button[data-stage=feed] i { border-color: #9b729b; background: #f0e4f4; }
 .row button[data-stage=output] i, .row button[data-stage=mixed] i { border-color: #ad754a; background: #f8e9d8; }
-.row button[aria-pressed=true] i { border: 2px solid white; background: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.row button[aria-pressed=true] i { border: 2px solid white; background: var(--accent); box-shadow: 0 0 0 2px var(--accent),0 0 0 7px #2061e323; }
 .row button:hover i { outline: 2px solid #b0a7dd; outline-offset: 2px; }
 .loadState { z-index: 2; position: absolute; right: 4px; bottom: 3px; padding: 2px 4px; color: var(--muted); background: var(--panel); font-size: 11px; }
 .legend { margin: 7px 0 3px; font-size: 12px; }
-.keyLine, .keySkip { display: inline-block; width: 17px; margin-right: 4px; vertical-align: middle; border-top: 2px solid #7163bf; }
+.keyLine, .keySkip { display: inline-block; width: 17px; margin-right: 4px; vertical-align: middle; border-top: 2px solid var(--accent); }
 .keySkip { border-top: 2px dashed #ac643f; }
 .stepInfo { margin-top: 7px; }
 .stepInfo p { margin: 0 0 5px; }

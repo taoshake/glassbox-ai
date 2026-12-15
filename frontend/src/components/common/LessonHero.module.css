@@ -1,89 +1,72 @@
 .hero {
-  position: relative;
-  display: var(--chapter-heading-only, grid);
-  grid-template-columns: minmax(0, 1.65fr) minmax(0, .85fr);
-  isolation: isolate;
-  overflow: hidden;
-  border: var(--chapter-border, 1px solid #e0dce8);
-  border-radius: 14px;
-  background: var(--chapter-background, linear-gradient(108deg, #fff 12%, #fcfbff 52%, #faf3f1 100%));
-  box-shadow: var(--chapter-shadow, 0 5px 24px #28204605);
+  position:relative; display:grid; min-width:0; align-items:center; isolation:isolate; overflow:hidden;
+  padding:22px 45% 22px clamp(20px,1.85vw,36px); color:#f4f8ff;
+  background:linear-gradient(112deg,#172e54,#0e203e 52%,#08162a);
 }
-.hero[data-chapter='training'] { background: var(--chapter-background, linear-gradient(108deg, #fff 12%, #fdfaff 52%, #f9f2f4)); }
-.copy {
-  z-index: 1;
-  align-self: center;
-  padding: var(--chapter-padding, 15px 0 14px clamp(17px, 2vw, 30px));
-}
+.copy { position:relative; z-index:1; min-width:0; }
 .copy h1 {
-  margin: 0;
-  color: #24223f;
-  font: 700 var(--chapter-title, clamp(23px, 2.3vw, 34px))/1.3 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
-  letter-spacing: -.045em;
-  text-wrap: balance;
+  margin:0; color:inherit; font-size:clamp(24px,2.12vw,34px);
+  font-weight:700; line-height:1.26; letter-spacing:-.025em; text-wrap:balance;
 }
-.copy p {
-  display: var(--chapter-extra, block);
-  max-width: 42em;
-  margin: 6px 0 0;
-  color: #59596d;
-  font-size: clamp(13px, 1.08vw, 15px);
-  line-height: 1.8;
-}
-.facts {
-  display: var(--chapter-extra, flex);
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 0;
-  margin: 8px 0 0;
-}
-.facts > div, .facts dt { display: flex; align-items: center; gap: 6px; }
-.facts > div + div { margin-left: 15px; padding-left: 15px; border-left: 1px solid #dedbe7; }
-.facts dt { color: #676477; font-size: 12px; }
-.facts dt svg { color: #75718c; }
-.facts dd { margin: 0; color: #40376a; font-size: 13px; font-weight: 650; }
+.copy em { color:#8ee4ff; font-style:normal; }
+.copy p { max-width:26em; margin:9px 0 0; font-size:13px; line-height:1.7; color:#c4d5ef; text-wrap:balance; }
+.facts,.facts div,.facts dt { display:flex; align-items:center; gap:6px; }
+.facts { flex-wrap:wrap; gap:5px 15px; margin:15px 0 0; }
+.facts dt { font-size:12px; color:#c4d5ef; gap:4px; }
+.facts svg { color:#91c6ff; }
+.facts dd { color:white; margin:0; font:600 13px/1.4 var(--mono); }
 .art {
-  position: relative;
-  display: var(--chapter-extra, flex);
-  align-items: center;
-  justify-content: center;
-  min-height: clamp(108px, 9.4vw, 144px);
-  mix-blend-mode: multiply;
+  position:absolute; z-index:0; pointer-events:none; right:0; top:0; width:45%; height:100%;
+  overflow:hidden; mix-blend-mode:screen; opacity:.97;
 }
-.art img {
-  position: absolute;
-  width: min(100%, clamp(215px, 22vw, 310px));
-  height: auto;
-  aspect-ratio: 2;
-  mask-image:
-    linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent),
-    linear-gradient(0deg, transparent, #000 9%, #000 93%, transparent);
-  mask-composite: intersect;
+.art img { width:100%; height:100%; object-fit:contain; object-position:center; }
+.hero[data-chapter=inference] .art { mask-image:linear-gradient(90deg,transparent,#000 12% 94%,transparent); }
+.hero[data-chapter=inference] .art img {
+  width:102%; margin-left:-1%; mask-image:radial-gradient(ellipse 69% 54% at center,black 62%,transparent 100%);
 }
-.hero[data-chapter='training'] .art img { width: min(100%, clamp(210px, 21vw, 300px)); }
-@media (max-width: 800px) {
-  .hero { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); border-radius: 16px; }
-  .copy { padding: var(--chapter-padding, 13px 0 13px 17px); }
-  .facts { margin-top: 12px; }
-  .facts > div + div { margin-left: 8px; padding-left: 8px; }
+.hero[data-chapter=training] {
+  border-radius:16px; min-height:132px; padding-block:17px; padding-right:42%;
+  background:linear-gradient(117deg,#172b4b,#0e203e 55%,#09182f); box-shadow:var(--shadow);
 }
-@media (max-width: 570px) {
-  .hero {
-    grid-template-columns: minmax(0, 1fr) minmax(102px, 32%);
-    grid-template-areas: 'title title' 'description art' 'facts facts';
-    align-items: center;
-    padding: var(--chapter-padding, 11px 13px);
-  }
-  .copy { display: contents; }
-  .copy h1 { grid-area: title; font-size: var(--chapter-title, clamp(21px, 5.6vw, 27px)); }
-  .copy p { grid-area: description; margin-top: 7px; font-size: 12px; line-height: 1.65; }
-  .facts { grid-area: facts; }
-  .facts dt { font-size: 11px; }
-  .art { grid-area: art; min-height: 52px; margin: 2px -10px 0 1px; }
-  .art img, .hero[data-chapter='training'] .art img {
-    width: 108%;
-    mask-image:
-      linear-gradient(90deg, transparent, #000 13%, #000 89%, transparent),
-      linear-gradient(0deg, transparent, #000 16%, #000 86%, transparent);
-  }
+.hero[data-chapter=training] .copy p { max-width:44em; }
+.hero[data-chapter=training] .facts { margin-top:10px; }
+.hero[data-chapter=training] .art {
+  width:42%; right:-1%; mask-image:linear-gradient(to right,transparent,#000 18%,#000 92%,transparent);
 }
+.hero[data-chapter=training] .art img { object-fit:cover; object-position:center 57%; }
+@media(max-width:1320px){
+  .hero[data-chapter=inference] { padding:18px 41% 18px 20px; }
+  .hero[data-chapter=inference] .art { width:41%; }
+  .facts { gap:5px 11px; }
+}
+@media (max-height:810px) and (min-width:861px) {
+  .hero[data-chapter=training] { padding-block:12px; min-height:110px; }
+  .hero[data-chapter=inference] { padding-block:16px; }
+  .copy h1 {font-size:26px;}
+  .facts {margin-top:10px;}
+}
+@media (max-width: 1030px) and (min-width:861px) {
+  .hero[data-chapter=inference] { padding-right:33%; }
+  .hero[data-chapter=inference] .art { width:34%; }
+  .facts { gap:4px 8px; }
+}
+@media (max-width:860px) {
+  .hero[data-chapter] { padding:16px 40% 16px 18px; min-height:102px; }
+  .copy h1 { font-size:23px; }
+  .copy p { display:none; }
+  .facts { margin-top:9px; }
+  .hero[data-chapter=training] .art {width:43%;}
+}
+@media (max-width:560px) {
+  .hero[data-chapter] { padding:14px 28% 14px 14px; min-height:89px; }
+  .copy h1 { font-size:clamp(18px,5.3vw,23px); }
+  .hero[data-chapter] .art { width:32%; }
+  .hero[data-chapter=training] .art img {object-position:34% 54%;}
+  .facts { gap:6px 11px; }
+  .facts svg { display:none; }
+  .facts dt,.facts dd { font-size:11px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .art img { animation:expose .55s ease both; }
+}
+@keyframes expose { from {opacity:0;transform:translateX(10px);} to {opacity:1;transform:translateX(0);} }

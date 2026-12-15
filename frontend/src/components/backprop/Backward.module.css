@@ -18,33 +18,22 @@
   min-width: 0;
 }
 
-.sentence, .actions, .resultTitle {
+.actions, .resultTitle {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  gap: 8px 16px;
 }
-
-.sentence > label:first-child {
-  flex: 1 1 260px;
-}
-
-.sentence > label:first-child, .options label {
+.options label {
   display: grid;
   gap: 4px;
   color: var(--muted);
   font-size: 12px;
 }
-
-.sentence label:last-child {
-  align-self: end;
-  padding: 5px 0;
-}
-
-.sentence input[type=text], .options input {
-  width: 100%;
-  padding: 6px 8px;
-}
+.options input { width: 100%; padding: 6px 8px; }
+.options label { align-content: start; }
+.options small { font-size: 11px; line-height: 1.5; }
+.settingHint { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
 
 .options {
   display: grid;
@@ -84,33 +73,60 @@
 }
 .writeButton:not(:disabled):hover { background: #88392b; color: #fff; }
 .runForm {
-  padding: 14px clamp(12px, 2vw, 22px);
+  padding: 11px 14px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 3px 14px #29244807;
+  border-radius: 13px;
+  box-shadow: var(--shadow-sm);
 }
-.runForm .disclosure { margin: 6px 0 0; }
-.runForm .sentence { align-items: end; }
-.runBar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.runBar small { margin-right: auto; padding-left: 12px; border-left: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-.runBar button, .pendingData button, .opNavigation button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+.runBar {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto auto;
+  gap: 12px;
+  align-items: center;
 }
-.runBar .settingsToggle { max-width: min(100%, 40rem); min-width: 0; color: var(--ink);
-  background: transparent; border: 0; text-align: left; padding: 6px 0; }
-.settingsToggle svg { flex: none; color: var(--accent); }
-.settingsToggle svg:first-child { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 8px; background: var(--accent-soft); }
-.settingsToggle span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.runForm .fields:not([hidden]) { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
-.runForm .resultTitle { margin-top: 7px; padding: 9px 0 0; border-top: 1px solid var(--line); font-size: 12px; }
-:global(.training-frame:has([data-lesson-path])) .runForm:has(.resultTitle) {
-  padding: 6px 12px;
+.runBar small, .sentence, .runBar button, .pendingData button, .opNavigation button, .resultTitle span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
-:global(.training-frame:has([data-lesson-path])) .runForm .resultTitle {
-  margin: 0;
-  padding: 2px 0;
-  border: 0;
+.sentence { min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.sentence svg, .resultTitle svg { color: var(--accent); flex: none; }
+.sentence input {
+  min-width: 0;
+  width: 100%;
+  height: 38px;
+  margin-left: 5px;
+  padding-inline: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  background: var(--surface-soft);
+  border-color: var(--line);
+}
+.sentence input:focus { background: var(--panel); }
+.runBar small { color: var(--muted); white-space: nowrap; }
+.runBar small[data-write=true] { color: #9d4725; }
+.runBar button { font-size: 13px; height: 38px; white-space: nowrap; }
+.settingsToggle[aria-expanded=true] { color: var(--accent); background: var(--accent-soft); }
+.runForm .fields:not([hidden]) { margin-top: 10px; border-top: 1px solid var(--line); }
+.runForm .resultTitle { margin-top: 9px; padding: 8px 0 0; border-top: 1px solid var(--line); }
+.resultTitle span { min-width: 0; }
+.resultTitle b { font: 600 14px/1.4 var(--mono); color: var(--ink); }
+.resultTitle span:last-child { margin-left: auto; }
+@media (max-width: 760px) {
+  .runForm { padding: 9px; }
+  .runBar { grid-template-columns: minmax(0,1fr) auto auto; gap: 8px 6px; }
+  .runBar small { justify-self: start; }
+  .runBar button { padding: 4px 8px; font-size: 12px; height: 34px; }
+  .sentence { grid-column: 1/-1; }
+  .sentence input { height: 35px; }
+  .resultTitle span { font-size: 12px; }
+}
+@media (max-width: 390px) {
+  .runBar small svg, .runBar button svg { display: none; }
+  .runBar small { white-space: normal; }
+  .runBar button { padding-inline: 5px; }
 }
 .leafHeading h2 { margin: 0 0 4px; }
 .leafHeading h2:focus { outline: none; }
@@ -192,6 +208,11 @@
   font-variant-numeric: tabular-nums;
 }
 .tokenTable tbody tr:last-child td { border-bottom: 0; }
+.tokenTable tbody tr { cursor: pointer; }
+.tokenTable tbody tr:hover { background: var(--surface-soft); }
+.tokenTable tbody tr[data-current=true] { background: var(--accent-soft); }
+.tokenTable td button { color: var(--accent); font-size: 12px; padding: 2px 6px; }
+.tokenTable td button[aria-pressed=true] { background: var(--panel); }
 
 .lossCell {
   display: flex;
@@ -213,7 +234,7 @@
 .barTrack > span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #a69be8, #5d4bc4);
+  background: linear-gradient(90deg, #80aae8, #3165d3);
 }
 
 .paramList {
@@ -243,6 +264,8 @@
   color: var(--muted);
   font-size: 13px;
 }
+.lossFormula :global(.formula) { min-width: min(155px,100%); }
+.lossFormula span { min-width: 0; }
 
 .paramList {
   max-height: 320px;
@@ -268,8 +291,7 @@
 .disclosure { margin: 12px 0; font-size: 13px; color: var(--muted); }
 .disclosure summary, .vectorTools label, .pages label { width: fit-content; }
 .disclosure[open] summary { margin-bottom: 12px; }
-.resultTitle { padding: 4px 2px; }
-.resultTitle b { font-family: Consolas, monospace; font-weight: 500; color: var(--ink); }
+
 .stages, .opNavigation, .vectorTools, .pages, .pages > div, .related {
   display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
 }
@@ -311,14 +333,7 @@
 .stages + .vector { margin-top: 8px; }
 
 @media (max-width: 700px) {
-  :global(.training-frame:has([data-lesson-path])) .runForm:has(.resultTitle) .runBar {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
-  }
-  :global(.training-frame:has([data-lesson-path])) .runForm:has(.resultTitle) .runBar small { display: none; }
-  :global(.training-frame:has([data-lesson-path])) .runBar button[type=submit] { padding: 5px 8px; font-size: 12px; }
   .precision { margin-left: 0; }
-  .runBar { gap: 6px 9px; }
   .vectorTable th, .vectorTable td { padding: 6px; }
   .actions button { margin-left: 0; }
 }

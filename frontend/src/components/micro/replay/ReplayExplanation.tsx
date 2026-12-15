@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { JsonNumber, MatmulResult, OpRecord, TraceSummary } from '../../../types/api';
 import { scalarText } from '../provenanceFormat';
-import { KatexFormula } from '../../common/KatexFormula';
 import { ProvenancePanel } from '../ProvenancePanel';
 import type { ReplayContext, ReplayFrame, ReplayPlane } from './replayTypes';
 import styles from './ReplayExplanation.module.css';
@@ -21,12 +20,12 @@ function DotProduct({ result, op, trace }: {result: MatmulResult; op: OpRecord; 
   const token = (i: number) => `第 ${i + 1} 个词元「${trace.tokens[i]?.display ?? '未知'}」`;
   const count = result.products.length, pages = Math.max(1, Math.ceil(count / termPageSize));
   const start = Math.min(page, pages - 1) * termPageSize, end = Math.min(count, start + termPageSize);
-  const columns = pv ? ['提供信息的词元', '关注权重 P', '该词元的值分量 V'] :
+  const columns = pv ? ['词元', '权重 P', '值 V'] :
     qk ? ['头内维度', '查询 Q', '键 K'] : ['输入维度', '输入分量', '权重分量'];
   return <section className={styles.block} aria-label="点积逐项贡献">
     <h4>{pv ? '哪些词元贡献了这个分量？' : '哪些乘积组成了这个输出？'}</h4>
     {qk && <p>{token(query)} 对 {token(keyOrDim)} 的打分来自第 {head + 1} 个头的 {result.k_len} 对数字。</p>}
-    {pv && <p>{token(query)} 的第 {keyOrDim} 号分量，来自各词元的注意力权重乘以它们的同一值分量。</p>}
+    {pv && <p>要算出{token(query)}的第 {keyOrDim + 1} 个分量（编号 {keyOrDim}），先把每个词元的权重乘以它在这个分量上的值，再求和。</p>}
     <div className={styles.equation}><span>全部 {result.k_len} 项的累加 <Numeric value={result.reconstructed_sum} /></span>
       <span>记录的实际输出 <Numeric value={result.output_value} /></span>
       <span>绝对误差 <Numeric value={result.numerical_error} /></span></div>
@@ -34,7 +33,7 @@ function DotProduct({ result, op, trace }: {result: MatmulResult; op: OpRecord; 
       <thead><tr>{[...columns, '本项乘积', '累计和'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
       <tbody>{Array.from({length: end - start}, (_, i) => {
         const k = start + i;
-        return <tr key={k}><th scope="row">{pv ? token(k) : k}</th>
+        return <tr key={k}><th scope="row" title={pv ? token(k) : undefined}>{pv ? `${k+1} · ${trace.tokens[k]?.display ?? '未知'}` : k}</th>
           {[result.a_values[k], result.b_values[k], result.products[k], result.cumsum[k]].map((value, j) =>
             <td key={j}><Numeric value={value} /></td>)}</tr>;
       })}</tbody>
@@ -63,10 +62,10 @@ export function ReplayExplanation({context, frame}: {context: ReplayContext; fra
   const token = (i: number) => `第 ${i + 1} 个词元「${trace.tokens[i]?.display ?? '未知'}」`;
   const moe = provenance?.kind === 'moe_route' ? provenance : undefined;
   return <section className={styles.block} aria-label="当前三维格子的计算过程">
-    <h3>选中的格子怎样得到？</h3>
-    <div className={styles.equation}>
-      <span>输出槽 <b>{selectedOutput.slot}</b> · 原始坐标 <code>[{coord.join(', ')}]</code></span>
-      <span>实际输出 <strong data-replay-value={cell}>{cell}</strong></span>
+    <h3>这个数是怎么算的？</h3>
+    <div className={styles.result}>
+      <span title={'输出槽 '+selectedOutput.slot}>输出坐标 <code>[{coord.join(', ')}]</code></span>
+      <strong title={cell} data-replay-value={cell}>{actual.special ? cell : <Numeric value={actual.value}/>}</strong>
     </div>
     {plan.facts?.length ? <dl className={styles.facts}>{plan.facts.map(item =>
       <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl> : null}
@@ -83,11 +82,11 @@ export function ReplayExplanation({context, frame}: {context: ReplayContext; fra
     {moe && <section className={styles.block}>
       <h4>{token(moe.token_idx)} 的专家分工</h4>
       <div className={styles.scroll}><table><thead><tr>
-        <th>入选槽</th><th>专家编号</th><th>原始路由概率</th><th>入选权重</th>
+        <th>入选序号</th><th>专家编号</th><th>原始路由概率</th><th>入选权重</th>
         {op.op_type === 'moe.weighted_combine' && <><th>该专家的分量</th><th>重算贡献 · 权重 × 分量</th></>}
       </tr></thead><tbody>{moe.selected_experts.map((expert, i) => {
         const w = moe.selected_weights[i], x = moe.expert_outputs_at_dim[i];
-        return <tr key={expert}><th scope="row">{i}</th><td>{expert}</td>
+        return <tr key={expert}><th scope="row">{i+1}</th><td>{expert}</td>
           <td><Numeric value={moe.expert_probs[expert]}/></td><td><Numeric value={w}/></td>
           {op.op_type === 'moe.weighted_combine' && <><td><Numeric value={x}/></td>
             <td>{typeof w === 'number' && typeof x === 'number' ? <Numeric value={Math.fround(w * x)}/> : '见完整算式'}</td></>}
@@ -97,10 +96,6 @@ export function ReplayExplanation({context, frame}: {context: ReplayContext; fra
     </section>}
     {provenance && <details className={styles.details} onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>检查完整公式与精度</summary>{expanded && <ProvenancePanel result={provenance} op={op} trace={trace}/>}
-    </details>}
-    {!provenance && !op.attributes.surgery_modified && <details className={styles.details}>
-      <summary>查看本步的运算规则</summary><p>{op.zh_explain}</p>
-      {op.formula_latex && <KatexFormula latex={op.formula_latex}/>}
     </details>}
   </section>;
 }

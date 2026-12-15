@@ -44,13 +44,21 @@ it('真实投影、每个头和专家占据各自的位置，输入与旋转编�
   expect(phone.zoom).toBeLessThan(desktop.zoom);
 });
 
-it('放大部件时在其真实中心取景，宽屏上能辨认头内镜片',()=>{
+it('切换首尾注意力头时，近景仍以共用的 Q、K、V 三条通道为中心',()=>{
   const space=buildStructureSpace(graph,'layer:0');
   const head=space.focus!.parts.find(p=>p.part.kind==='head')!;
   const viewport={width:946,height:366};
   const shot=cameraFrame(space,viewport,head);
-  expect(shot.center).toEqual([space.focus!.x+head.at[0],.72,head.at[2]]);
-  expect(shot.zoom).toBeGreaterThan(2*cameraFrame(space,viewport).zoom);
+  const last = space.focus!.parts.filter(p=>p.part.kind==='head').at(-1)!;
+  expect(shot.center).toEqual([space.focus!.x+head.at[0],.72,0]);
+  expect(cameraFrame(space,viewport,last).center[2]).toBe(shot.center[2]);
+  expect(shot.zoom).toBeGreaterThan(1.5*cameraFrame(space,viewport).zoom);
+  const top = cameraFrame(space,viewport,head,true);
+  expect(top.direction[0]).toBe(0);
+  expect(top.direction[1]).toBeGreaterThan(top.direction[2]);
+  for(const input of space.focus!.parts.filter(p=>['query','key','value'].includes(p.part.kind))) {
+    expect((Math.abs(input.at[2]) + input.size / 2)*top.zoom).toBeLessThan(viewport.height/2);
+  }
 });
 
 it('小屏选中标签与部件之间留出引线，邻近下游的名称仍在画布内部',()=>{

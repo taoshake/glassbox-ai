@@ -73,13 +73,13 @@ function RowNumbers({ tensor, axes, width, selectedColumn, columnLabel, rowValue
   </div>;
 }
 
-// White is zero, purple positive and ochre negative. Probabilities share a fixed 0–1 scale.
+// White is zero, blue positive and ochre negative. Probabilities share a fixed 0–1 scale.
 function paintSamples(canvas: HTMLCanvasElement, data: Float32Array, rows: number, cols: number, scale: number) {
   canvas.width = cols; canvas.height = rows;
   const ctx = canvas.getContext('2d');
   if (!ctx || data.length !== rows * cols) return;
   const pixels = ctx.createImageData(cols, rows);
-  const positive = [91, 76, 177], negative = [199, 108, 63], zero = [246, 244, 249];
+  const positive = [32, 91, 202], negative = [197, 81, 34], zero = [245, 248, 253];
   const negInf = [82, 20, 122], posInf = [255, 0, 255], nan = [255, 220, 0];
   for (let i = 0; i < data.length; i++) {
     const value = data[i], offset = i * 4;
@@ -149,8 +149,8 @@ function MatrixPlane({tensor, title, fixedAxes = [], row, onSelectRow, rowLabel,
   const special = useMemo(() => data?.some(value => !Number.isFinite(value)), [data]);
   const name = (i: number) => rowLabel?.(i) || (vector ? '向量' : '第 ' + (i + 1) + ' 行');
   const labelRows = rows <= 6 ? Array.from({length: rows}, (_, i) => i) : [activeRow];
-  const labelCols = cols <= 6 ? Array.from({length: cols}, (_, i) => i) : [0, cols - 1];
-  const height = Math.max(28, Math.min(144, rows * 25));
+  const labelCols = cols <= 8 ? Array.from({length: cols}, (_, i) => i) : [0, cols - 1];
+  const height = Math.max(32, Math.min(170, rows * 34));
   const activate = (i: number) => { onSelectRow(i); onExpandedChange(i !== activeRow || !expanded); };
   const exactAxes = vector ? axes : [...fixedAxes, activeRow].join(',');
   const bandHeight = Math.max(rows > height ? 7 : 3, height / rows);
@@ -160,7 +160,7 @@ function MatrixPlane({tensor, title, fixedAxes = [], row, onSelectRow, rowLabel,
     {slice?.error ? <p role="alert">{slice.error} <button type="button" onClick={retry}>重试</button></p> :
     <div className={styles.plane} style={{'--map-height': height + 'px'} as CSSProperties}>
       <div className={styles.colAxis} aria-hidden="true">{labelCols.map(i => <span key={i}
-        style={cols <= 6 ? {left: (100 * (i + .5) / cols) + '%', maxWidth: (100 / cols) + '%'} : undefined}>
+        style={cols <= 8 ? {left: (100 * (i + .5) / cols) + '%', maxWidth: (100 / cols) + '%'} : undefined}>
         {columnLabel?.(i) || ('分量 ' + i)}</span>)}</div>
       <div className={styles.rowAxis}>{labelRows.map(i => <button type="button" key={i} data-current={i === activeRow}
         style={{top: Math.min(height - 10, Math.max(10, (i + .5) * height / rows))}}

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildCityLayout } from '../components/macro/cityLayout';
+import { cityFrame,cityCorners } from '../components/macro/cityFrame';
+import { PerspectiveCamera,Vector3 } from 'three';
 import { cityWeightMembers } from '../workbenches/Macro3DWorkbench';
 import { buildComputeGraph } from '../components/macro/graphBuilder';
 import { describeSweep, pickSweepOp } from '../components/macro/sweepMath';
@@ -139,6 +141,20 @@ describe('分层计算图', () => {
 });
 
 describe('张量城三维布局', () => {
+  it.each([[990,430],[340,380],[1280,340]])('在 %i × %i 视口里完整收入楼体和底座，并为注释留白',(w,h)=>{
+    const city=buildCityLayout(trace);
+    const {direction,distance,target}=cityFrame(city,w,h,43);
+    const camera=new PerspectiveCamera(43,w/h,.05,1000);
+    camera.position.copy(direction).multiplyScalar(distance).add(target);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const projected=cityCorners(city).map(v=>new Vector3(...v).project(camera));
+    const width=Math.max(...projected.map(p=>Math.abs(p.x)));
+    const height=Math.max(...projected.map(p=>Math.abs(p.y)));
+    expect(width).toBeLessThanOrEqual(.911);
+    expect(height).toBeLessThanOrEqual(.811);
+    expect(Math.max(width/.91,height/.81)).toBeCloseTo(1,5);
+  });
   it('注意力概率优先关联同模块权重，无权重的残差模块回退到同层', () => {
     expect(cityWeightMembers(ops, probability.op)).toEqual([q.op, k.op, out.op]);
     expect(cityWeightMembers(ops, residual1.op)).toEqual([q.op, k.op, out.op, up.op, down.op]);

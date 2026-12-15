@@ -39,9 +39,10 @@ function useSnapshotPlane(tensor: TensorRef | undefined, head: number | null) {
 function SnapshotMatrix({ result, current }: ReturnType<typeof useSnapshotPlane>) {
   const shape = result?.tensor.shape;
   return <div className={styles.matrix}>
-    {result?.data && shape && <div aria-hidden={!current}>
-      <MatrixHeatmapGL data={result.data} rows={shape[shape.length - 2]} cols={shape[shape.length - 1]} />
-    </div>}
+    {current && result?.data && shape && <MatrixHeatmapGL
+      key={result.tensor.tensor_id+'/'+result.head} data={result.data}
+      rows={shape[shape.length - 2]} cols={shape[shape.length - 1]} probabilityScale={result.head!==null}
+      originalCoord={result.head===null ? undefined : (row,col)=>[result.head!,row,col]} />}
     {!current && <p className={styles.waiting} role="status">正在读取矩阵…</p>}
     {current && result?.error && <p role="alert">矩阵读取失败。{result.error}</p>}
   </div>;
@@ -70,7 +71,7 @@ function Timeline({ sessionId, steps }: CheckpointProps) {
         if (current) setSnapshot(result);
       })
       .catch(error => {
-        if (current) setIssue({ step, message: String(error) });
+        if (current) setIssue({ step, message: error instanceof Error ? error.message : '无法读取快照。' });
       });
     return () => { current = false; };
   }, [sessionId, step, retry]);
@@ -107,7 +108,7 @@ function Timeline({ sessionId, steps }: CheckpointProps) {
 
   return <section className={`panel ${styles.checkpoint}`}>
     <div className={styles.heading}>
-      <h3>检查点时间机器 <small>Checkpoint Time-Machine</small></h3>
+      <h3>训练快照对比 <small>Checkpoints</small></h3>
       {saved.length > 0 && <span>{saved.length} 个快照</span>}
     </div>
     {step === undefined ? <p className={styles.note}>到达快照间隔或完成最后一步后，此处会显示保存的权重与注意力。</p> : <>
@@ -126,13 +127,14 @@ function Timeline({ sessionId, steps }: CheckpointProps) {
         </button>
       </div>
       {error && <p role="alert">快照读取失败。{error}</p>}
-      {!snapshot && !error && <p className={styles.waiting} role="status">正在读取第 {step} 步快照…</p>}
-      {snapshot && !error && <div className={styles.matrices}>
+      {!currentStep && !error && <p className={styles.waiting} role="status">正在读取第 {step} 步快照…</p>}
+      {currentStep && !error && <><p className={styles.note}>快照保存这一步更新后的权重，以及当批第一段训练文本的注意力。每步抽到的文本可能不同，注意力图的变化也受输入影响。</p>
+      <div className={styles.matrices}>
         <section>
           <h4>核心权重 <small>Weight · 第 {snapshot.layer_idx + 1} 层</small></h4>
           {weight ? <>
             <label className={styles.selector}>投影矩阵
-              <select value={weight.name} onChange={event => setPreferredWeight(event.target.value)}>
+              <select aria-label="快照投影矩阵" value={weight.name} onChange={event => {setPlaying(false);setPreferredWeight(event.target.value);}}>
                 {weights.map(ref => <option key={ref.tensor_id} value={ref.name}>
                   {ref.name.replace(`model.layers.${snapshot.layer_idx}.`, '')} · {ref.shape.join(' × ')}
                 </option>)}
@@ -145,15 +147,15 @@ function Timeline({ sessionId, steps }: CheckpointProps) {
           <h4>注意力概率 <small>Attention · 第 {snapshot.layer_idx + 1} 层</small></h4>
           {heads > 0 && attention ? <>
             <label className={styles.selector}>注意力头
-              <select value={head} onChange={event => setPreferredHead(Number(event.target.value))}>
-                {Array.from({ length: heads }, (_, i) => <option value={i} key={i}>Head {i}</option>)}
+              <select aria-label="快照注意力头" value={head} onChange={event => {setPlaying(false);setPreferredHead(Number(event.target.value));}}>
+                  {Array.from({ length: heads }, (_, i) => <option value={i} key={i}>第 {i+1} 个头</option>)}
               </select>
               <small>查询 × 键 · {attention.shape.slice(-2).join(' × ')}</small>
             </label>
             <SnapshotMatrix {...attentionPlane} />
           </> : <p role="alert">此快照缺少多头注意力矩阵。</p>}
         </section>
-      </div>}
+      </div></>}
       {failed && <button type="button" onClick={() => setRetry(value => value + 1)}>重新读取快照</button>}
     </>}
   </section>;

@@ -51,6 +51,7 @@ function Plane({ tensor, fixed, grid, selectedCoord, onSelect }: Selection & {
     ? [coord.at(-2) ?? 0, coord.at(-1)!] : null;
   const props = {
     rows, cols, data, selected,
+    originalCoord: (row:number,col:number)=>planeCoordinate(tensor.shape.length, fixed, row, col),
     onCellClick(row: number, col: number) {
       const point = planeCoordinate(tensor.shape.length, fixed, row, col);
       setLocalCoord(point);
@@ -70,7 +71,7 @@ function PlaneControls({ tensor, grid, setGrid, ...selection }: Selection & {
   const [fixed, setFixed] = useState(() => tensor.shape.slice(0, -2).map(() => 0));
   return <>
     <div className={styles.controls}>
-      {fixed.map((value, axis) => <label key={axis}>切片轴 {tensor.axis_names[axis]} <input
+      {fixed.map((value, axis) => tensor.shape[axis]>1 && <label key={axis}>切片轴 {tensor.axis_names[axis]} <input
         type="number" min={0} max={tensor.shape[axis] - 1} value={value}
         onChange={event => {
           const next = event.currentTarget.valueAsNumber;

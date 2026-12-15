@@ -1,6 +1,5 @@
 /// <reference types="vite/client" />
 import { AdvancedHeading } from '../components/common/AdvancedHeading';
-import { SectionPrincipleStrip } from '../components/common/PrincipleCard';
 import { SECTION_GUIDES } from '../content/principleGuides';
 import modelGalleryArt from '../assets/illustrations/model-gallery.jpg';
 import { useState } from 'react';
@@ -79,30 +78,41 @@ export function validateArchitecture(config: ArchitectureConfig): string[] {
 }
 
 type LoadModel = (request: LoadRequest) => Promise<void>;
+type LoadFailure = {source:string; message:string};
 
-function PresetMatrix({ presets, pending, onLoad }: {
-  presets: ModelPreset[]; pending: string | null; onLoad: LoadModel;
+function PresetMatrix({ presets, pending, onLoad, failure }: {
+  presets: ModelPreset[]; pending: string | null; onLoad: LoadModel; failure?:LoadFailure;
 }) {
   return <section className={`panel ${styles.panel}`}>
-    <h2><Boxes size={18} aria-hidden="true" /> 内置模型预设 <small>Presets</small></h2>
+    <h2><Boxes size={18} aria-hidden="true" /> 选择模型 <small>加载后可在模型菜单中切换</small></h2>
     {presets.length ? <>
       <div className={styles.scroll}>
         <table className={styles.presets}>
-          <thead><tr><th>预设</th><th>架构</th><th>总参数量</th><th>每词元激活参数量</th><th>权重显存估算</th><th>操作</th></tr></thead>
+          <thead><tr><th>模型与用途</th><th>架构</th><th>总参数</th><th>每个词元用到的参数</th><th>权重显存估算</th><th>操作</th></tr></thead>
           <tbody>{presets.map(preset => <tr key={preset.preset}>
-            <th scope="row"><code>{preset.preset}</code><small>{preset.recommended_use}</small></th>
-            <td>{preset.config.use_moe ? '混合专家 (MoE)' : '稠密 (Dense)'}</td>
-            <td>{count.format(preset.total_params)}</td>
-            <td>{count.format(preset.active_params)}</td>
-            <td>{mib.format(preset.total_params * Float32Array.BYTES_PER_ELEMENT / 2 ** 20)} MiB</td>
+            <th scope="row"><strong>{preset.preset}</strong><small>{preset.recommended_use}</small></th>
+            <td data-label="架构"><span className={styles.family} data-experts={preset.config.use_moe === true}>
+              {preset.config.use_moe ? '混合专家 (MoE)' : '稠密 (Dense)'}</span>
+              <small>{String(preset.config.num_hidden_layers)} 层 · 每层 {String(preset.config.num_attention_heads)} 个头</small>
+            </td>
+            <td data-label="总参数">{count.format(preset.total_params)}</td>
+            <td data-label="每词元激活"><div className={styles.fraction}>
+              {count.format(preset.active_params)}
+              <div className={styles.track} aria-hidden="true">
+                <div style={{width: `${100 * preset.active_params / preset.total_params}%`}} />
+              </div>
+            </div></td>
+            <td data-label="显存估算">{mib.format(preset.total_params * Float32Array.BYTES_PER_ELEMENT / 2 ** 20)} MiB</td>
             <td><button type="button" aria-label={`加载预设 ${preset.preset}`} disabled={pending !== null}
               onClick={() => void onLoad({ preset: preset.preset })}>
-              {pending === preset.preset ? '加载中…' : '加载预设'}
-            </button></td>
+              {pending === preset.preset ? '加载中…' : failure?.source===preset.preset ? '重新加载' : '加载预设'}
+            </button>
+            {failure?.source===preset.preset && <p className={styles.loadError} role="alert">{failure.message}</p>}
+            </td>
           </tr>)}</tbody>
         </table>
       </div>
-      <p className={styles.note}>显存估算按每个独立 float32 权重 4 字节计算。激活张量、缓冲区和追踪缓存另占空间。</p>
+      <p className={styles.note}>蓝条表示每个词元用到的参数占该模型总参数的比例。显存按每个权重 4 字节估算，运行时还需空间保存中间结果。</p>
     </> : <p className={styles.note}>暂无可用预设。</p>}
   </section>;
 }
@@ -119,8 +129,8 @@ function NumericField({ label, name, value, onChange, positive = true, whole = t
   </label>;
 }
 
-function ArchitectureBuilder({ presets, pending, onLoad }: {
-  presets: ModelPreset[]; pending: string | null; onLoad: LoadModel;
+function ArchitectureBuilder({ presets, pending, onLoad, error }: {
+  presets: ModelPreset[]; pending: string | null; onLoad: LoadModel; error?:string;
 }) {
   const initial = presets.find(preset => preset.preset === 'minimind-micro') ?? presets[0];
   const [base, setBase] = useState(initial.preset);
@@ -173,11 +183,18 @@ function ArchitectureBuilder({ presets, pending, onLoad }: {
         <label className={styles.check}><input name="tie_word_embeddings" type="checkbox"
           checked={config.tie_word_embeddings} onChange={event => update('tie_word_embeddings', event.target.checked)} />
           共享词嵌入与输出层权重</label>
+        <p className={styles.note}>
+          {config.tie_word_embeddings ? '输入查表和输出打分共用一张权重表。' : '输入查表与输出打分分别使用一张权重表，总参数会增加。'}
+          {config.inference_rope_scaling && ' YaRN 会调整位置编码的频率，适合研究长文本中的相对位置。'}
+        </p>
       </fieldset>
       <fieldset><legend>专家路由 (MoE)</legend>
         <label className={styles.check}><input type="checkbox" name="use_moe" checked={config.use_moe}
           onChange={event => update('use_moe', event.target.checked)} /> 启用混合专家</label>
         {config.use_moe && <div className={styles.fields}>{expertFields.map(numberField)}</div>}
+        <p className={styles.note}>{config.use_moe
+          ? '每个位置先给所有专家打分，再由选中的专家分别处理。激活专家越多，每个词元要做的计算越多。'
+          : '当前每层使用一个前馈网络。启用后可以观察不同词元如何分配给专家。'}</p>
       </fieldset>
       <fieldset><legend>加载设置</legend>
         <div className={styles.fields}>
@@ -192,12 +209,16 @@ function ArchitectureBuilder({ presets, pending, onLoad }: {
           <input name="checkpoint_path" placeholder=".pth 或 .safetensors 文件的后端本地路径"
             value={checkpoint} onChange={event => setCheckpoint(event.target.value)} />
         </label>
+        <p className={styles.note}>{checkpoint.trim()
+          ? '文件需要在运行后端的电脑上，结构和权重尺寸须与此处的设置匹配。'
+          : '留空时从随机权重开始。对比配置时可固定种子，方便重复实验。'}</p>
       </fieldset>
       {errors.length > 0 && <ul className={styles.errors} aria-live="polite">
         {errors.map(message => <li key={message}>{message}</li>)}
       </ul>}
+      {error && <p role="alert" className={styles.loadError}>上次加载失败。{error}。请检查上方设置后重试。</p>}
       <button className="primary" type="submit" disabled={errors.length > 0 || pending !== null}>
-        {pending === 'custom' ? '正在创建模型…' : '创建并加载模型'}
+        {pending === 'custom' ? '正在创建模型…' : error ? '按当前设置重试加载' : '创建并加载模型'}
       </button>
     </form>
   </section>;
@@ -213,6 +234,8 @@ function ModelInstance({ model, instance, active, tracing, loading }: {
 }) {
   const setModel = useAppStore(state => state.setModel);
   const runForwardTrace = useAppStore(state => state.runForwardTrace);
+  const jump = useAppStore(state => state.jumpToWorkbench);
+  const recorded = useAppStore(state => state.activeTrace?.model_id === model.model_id);
   const entries = Object.entries(model.param_count_breakdown);
   const status = (model.training_steps ?? 0) > 0
     ? `✓ 已训练 ${model.training_steps} 步${model.trained_corpus ? ` · ${model.trained_corpus}` : ''}`
@@ -245,6 +268,7 @@ function ModelInstance({ model, instance, active, tracing, loading }: {
         if (!active) setModel(model.model_id);
         void runForwardTrace();
       }}><Play size={13} aria-hidden="true" /> {tracing && active ? '追踪中…' : active ? '运行追踪' : '切换并追踪'}</button>
+      {active && recorded && !tracing && <button type="button" onClick={()=>jump('stepper')}>打开推理记录 →</button>}
     </div>
   </article>;
 }
@@ -256,24 +280,39 @@ export default function ModelHubWorkbench() {
   const tracing = useAppStore(state => state.loadingTrace);
   const loadModel = useAppStore(state => state.loadModel);
   const [pending, setPending] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string>();
+  const [failure,setFailure] = useState<LoadFailure>();
 
   async function load(request: LoadRequest) {
     if (pending !== null) return;
-    setPending(request.config_overrides ? 'custom' : request.preset!);
-    try { await loadModel(request); } finally { setPending(null); }
+    const source=request.config_overrides ? 'custom' : request.preset!;
+    setPending(source);
+    setLoaded(undefined);
+    setFailure(undefined);
+    try {
+      let failureMessage: string | undefined;
+      await loadModel(request,message=>{failureMessage=message;});
+      if (failureMessage) setFailure({source,message:failureMessage});
+      else setLoaded(useAppStore.getState().activeModelId ?? undefined);
+    } finally { setPending(null); }
   }
 
   return <main className={styles.hub}>
     <AdvancedHeading
       title="模型与权重中心"
-      subtitle="加载不同规模的稠密或混合专家（MoE）预设，或自定义层数、头数与维度，实时核对参数拆解并切换体验。"
+      subtitle="初次体验可选 minimind-micro。想观察专家怎样分工，试试下方的 MoE 模型。"
+      guide={SECTION_GUIDES.tool_models}
       illustration={modelGalleryArt}
       icon={Boxes}
     />
-    <SectionPrincipleStrip guide={SECTION_GUIDES.tool_models} defaultOpen={false} />
-    <PresetMatrix presets={presets} pending={pending} onLoad={load} />
+    {loaded && loaded===active && <p className={styles.loaded} role="status">
+      已加载「{models.find(model=>model.model_id===loaded)?.name}」。在推理页输入一句话，就能查看它经过各层的变化。
+      <button type="button" onClick={()=>useAppStore.getState().jumpToWorkbench('stepper')}>去推理 →</button>
+    </p>}
+    <PresetMatrix presets={presets} pending={pending} onLoad={load} failure={failure}/>
     <div className={styles.columns}>
-      {presets.length > 0 && <ArchitectureBuilder presets={presets} pending={pending} onLoad={load} />}
+      {presets.length > 0 && <ArchitectureBuilder presets={presets} pending={pending} onLoad={load}
+        error={failure?.source==='custom' ? failure.message : undefined}/>}
       <section className={`panel ${styles.panel}`}>
         <h2><Database size={18} aria-hidden="true" /> 已加载模型 <small>{models.length} 个实例</small></h2>
         <div className={styles.instances}>{models.map((model, index) => <ModelInstance instance={index + 1} key={model.model_id} model={model}

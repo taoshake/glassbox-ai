@@ -7,9 +7,33 @@ const linearLight = Array.from({length:256},(_,value)=>{
   const channel = value / 255;
   return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
 });
-const probabilityRamp = 'linear-gradient(90deg, '+palettes.Viridis.map(hex=>'#'+hex).join(',')+')';
-export interface MatrixProps { probabilityScale?:boolean; data:Float32Array; rows:number; cols:number; selected?:[number,number]|null; rowLabels?:string[]; colLabels?:string[]; onCellClick?:(row:number,col:number,value:number)=>void }
-export function MatrixHeatmapGL({data,rows,cols,selected,rowLabels,colLabels,onCellClick,probabilityScale=false}:MatrixProps){
+const paletteLabels: Record<Palette,string> = {RdBu:'橙蓝', Viridis:'蓝绿黄', Magma:'紫橙', AbsLog:'绝对值对数'};
+
+function ColorKey({range, palette}: {range:number[]; palette:Palette}) {
+  const [low,high] = range;
+  const maximum = Math.max(Math.abs(low),Math.abs(high));
+  const [left,right] = palette==='AbsLog' ? [0,maximum] :
+    palette==='RdBu' ? [Math.min(low,0),Math.max(0,high)] : [low,high];
+  const stops = palettes[palette];
+  const colors = palette!=='RdBu' ? stops : low>=0 ? stops.slice(2) : high<=0 ? stops.slice(0,3) : stops;
+  const background = left===right ? undefined : 'linear-gradient(90deg, '+colors.map(hex=>'#'+hex).join(',')+')';
+  return <span className={styles.colorKey}>
+    {palette==='AbsLog' && '幅值 '}{formatScalar(left,3)}
+    {background && <><i aria-hidden="true" style={{background}}/>{formatScalar(right,3)}</>}
+  </span>;
+}
+export interface MatrixProps {
+  probabilityScale?: boolean;
+  data: Float32Array;
+  rows: number;
+  cols: number;
+  selected?: [number,number] | null;
+  rowLabels?: string[];
+  colLabels?: string[];
+  onCellClick?: (row:number,col:number,value:number)=>void;
+  originalCoord?: (row:number,col:number)=>number[];
+}
+export function MatrixHeatmapGL({data,rows,cols,selected,rowLabels,colLabels,onCellClick,originalCoord,probabilityScale=false}:MatrixProps){
   const host=useRef<HTMLDivElement>(null),gpu=useRef<HTMLCanvasElement>(null),cpu=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLCanvasElement>(null);
   const renderer=useRef<ReturnType<typeof gpuRenderer>>(null),drag=useRef<{x:number;y:number;left:number;top:number;moved:boolean}|null>(null);
   const [size,setSize]=useState([1,1]),[view,setView]=useState(initialView),[chosenPalette,setPalette]=useState<Palette>('RdBu'),[mode,setMode]=useState('对称'),[custom,setCustom]=useState(['-1','1']);
@@ -24,7 +48,8 @@ export function MatrixHeatmapGL({data,rows,cols,selected,rowLabels,colLabels,onC
     let low=Infinity,high=-Infinity;for(const value of data)if(Number.isFinite(value)){low=Math.min(low,value);high=Math.max(high,value);}if(low===Infinity)return [0,0];
     const magnitude=Math.max(Math.abs(low),Math.abs(high));return mode==='对称'?[-magnitude,magnitude]:[low,high];
   },[mode,data,custom,probabilityScale]);
-  const valid=range.every(Number.isFinite)&&range[1]>=range[0]&&(probabilityScale||mode!=='自定义'||custom.every(text=>text.trim()!==''));
+  const valid=range.every(Number.isFinite)&&(probabilityScale||mode!=='自定义' ||
+    (range[1]>range[0] && custom.every(text=>text.trim()!=='')));
   useLayoutEffect(()=>{const el=host.current!;const measure=()=>setSize([Math.max(1,el.clientWidth),Math.max(1,el.clientHeight)]);measure();const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):null;observer?.observe(el);window.addEventListener('resize',measure);return()=>{observer?.disconnect();window.removeEventListener('resize',measure);};},[]);
   useLayoutEffect(()=>{const canvas=gpu.current!;const changed=(event:Event)=>{event.preventDefault();refresh(value=>value+1);};canvas.addEventListener('webglcontextlost',changed);canvas.addEventListener('webglcontextrestored',changed);
     try{renderer.current=gpuRenderer(canvas,data,rows,cols);}catch{renderer.current=null;}
@@ -50,14 +75,44 @@ export function MatrixHeatmapGL({data,rows,cols,selected,rowLabels,colLabels,onC
         ctx.fillText(formatScalar(value,4),(cid-startX+0.5)*cellW,(rid-startY+0.5)*cellH,cellW-4);
       }
     }
-    if(row!==undefined&&col!==undefined){const x=(col-startX+0.5)*cellW,y=(row-startY+0.5)*cellH;ctx.beginPath();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();ctx.strokeRect(x-cellW/2,y-cellH/2,cellW,cellH);}
+    if(row!==undefined&&col!==undefined){
+      const x=(col-startX+0.5)*cellW,y=(row-startY+0.5)*cellH;
+      ctx.strokeStyle='#162e59';
+      if(cellW<44 || cellH<20) {
+        ctx.beginPath();ctx.lineWidth=1.25;
+        ctx.moveTo(x,0);ctx.lineTo(x,y-cellH/2);ctx.moveTo(x,y+cellH/2);ctx.lineTo(x,height);
+        ctx.moveTo(0,y);ctx.lineTo(x-cellW/2,y);ctx.moveTo(x+cellW/2,y);ctx.lineTo(width,y);ctx.stroke();
+      }
+      ctx.lineWidth=2;ctx.strokeRect(x-cellW/2,y-cellH/2,cellW,cellH);
+      if (cellW>5 && cellH>5) {
+        ctx.strokeStyle='#fff';ctx.lineWidth=1.25;ctx.strokeRect(x-cellW/2+1.5,y-cellH/2+1.5,cellW-3,cellH-3);
+      }
+    }
   },[data,rows,cols,size,view,range,table,palette,row,col,contextVersion,valid]);
   const pick=(event:React.PointerEvent)=>{const rect=host.current!.getBoundingClientRect();return cellAt(view,(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height,rows,cols);};
   const display=hover??point;
   const visibleCell=display && display[0]>=0 && display[0]<rows && display[1]>=0 && display[1]<cols ? display : null;
   const showRows=rows>0 && rows<=32,showColumns=cols>0 && cols<=32;
-  return <section className="panel heat"><h3>矩阵热力图 <small>Heatmap</small></h3><div className="tools">{probabilityScale ? <small className={styles.probabilityKey}>注意力概率 · 0 <i aria-hidden="true" style={{background:probabilityRamp}}/> 1</small> : <><select aria-label="色带" value={palette} onChange={event=>setPalette(event.target.value as Palette)}>{Object.keys(palettes).map(name=><option key={name}>{name}</option>)}</select><select aria-label="值域" value={mode} onChange={event=>setMode(event.target.value)}>{['自动','对称','P01–P99','自定义'].map(name=><option key={name}>{name}</option>)}</select>{mode==='自定义'&&custom.map((value,idx)=><input key={idx} type="number" aria-label={idx?'上界':'下界'} value={value} onChange={event=>setCustom(prev=>prev.map((item,index)=>index===idx?event.target.value:item))}/>)}</>}<button onClick={()=>setView(initialView)}>重置视图</button><small>{view.zoom.toFixed(1)}×</small></div>
-    <div className={styles.matrix}>
+  const hasSpecial = useMemo(()=>data.some(value=>!Number.isFinite(value)),[data]);
+  return <section className={`panel heat ${styles.heat}`}>
+    <div className={styles.header}>
+      <h3>{probabilityScale?'注意力概率':'矩阵热力图'}</h3>
+      {valid && <ColorKey range={range} palette={palette}/>}
+      <div className={styles.controls}>
+        {!probabilityScale && <>
+          <select aria-label="色带" value={palette} onChange={event=>setPalette(event.target.value as Palette)}>
+            {Object.entries(paletteLabels).map(([name,label])=><option value={name} key={name}>{label}</option>)}
+          </select>
+          <select aria-label="值域" value={mode} onChange={event=>setMode(event.target.value)}>
+            {['自动','对称','P01–P99','自定义'].map(name=><option key={name}>{name}</option>)}
+          </select>
+          {mode==='自定义'&&custom.map((value,idx)=><input key={idx} type="number" aria-label={idx?'上界':'下界'}
+            value={value} onChange={event=>setCustom(prev=>prev.map((item,index)=>index===idx?event.target.value:item))}/>)}
+        </>}
+        <button onClick={()=>setView(initialView)}>重置视图</button><small>{view.zoom.toFixed(1)}×</small>
+      </div>
+    </div>
+    <div className={styles.matrix} data-vector={rows===1 || undefined}>
     {showColumns && <div className={styles.columns} aria-label="热力图列标签">{axisTicks(cols,view.left,view.zoom,size[0],38).map(({index,position,width})=>{
       const label=colLabels?.[index]??`列 ${index}`;
       const tickWidth=Math.min(size[0],Math.max(0,width-2));
@@ -83,8 +138,18 @@ export function MatrixHeatmapGL({data,rows,cols,selected,rowLabels,colLabels,onC
         setHover(pick(event));
       }}
       onPointerLeave={()=>setHover(null)} onPointerCancel={()=>{drag.current=null;}} onPointerUp={event=>{const cell=pick(event);if(valid&&cell&&drag.current&&!drag.current.moved){setClicked(cell);onCellClick?.(...cell,data[cell[0]*cols+cell[1]]);}drag.current=null;}}><canvas ref={gpu}/><canvas ref={cpu}/><canvas ref={overlay}/></div></div>
-    {visibleCell && valid ? <output className={styles.readout}><span>{rowLabels?.[visibleCell[0]]??'行 '+visibleCell[0]} · {colLabels?.[visibleCell[1]]??'列 '+visibleCell[1]}</span><small>坐标 [{visibleCell.join(', ')}] · 完整数值</small><strong>{exactScalar(data[visibleCell[0]*cols+visibleCell[1]])}</strong></output>
-      : <small>{valid?`色带范围 ${range.map(value=>formatScalar(value,3)).join(' 至 ')} · 滚轮缩放，拖动平移，点格子看完整值`:'请输入有效的上下界'}</small>}
-    <div className="special-key"><span>深紫 −∞（掩码）</span><span>洋红 +∞</span><span>亮黄 NaN</span></div></section>;
+    {visibleCell && valid ? <output className={styles.readout}>
+      <span>{rowLabels?.[visibleCell[0]]??'行 '+visibleCell[0]} · {colLabels?.[visibleCell[1]]??'列 '+visibleCell[1]}</span>
+      <small>坐标 [{(originalCoord?.(...visibleCell) ?? visibleCell).join(', ')}] · 完整数值</small>
+      <strong>{exactScalar(data[visibleCell[0]*cols+visibleCell[1]])}</strong>
+    </output>
+      : <small>{valid?'滚轮缩放，拖动平移，点格子看完整值':'请输入两个有限数，上界必须大于下界。'}</small>}
+    {valid && !probabilityScale && (mode!=='对称'||palette!=='RdBu') && <small className={styles.caption}>
+      {palette==='AbsLog' ? '按绝对值的对数着色，同样大小的正负数颜色相同。' :
+        palette!=='RdBu' ? '颜色从左到右对应较小到较大的数值。' : '橙色表示负值，蓝色表示正值。'}
+      {mode==='P01–P99' && '色带取当前切片有限值的第 1 至第 99 百分位。'}
+      {mode==='自定义' && '超出范围时颜色停在色带端点，点选仍读取原始数值。'}
+    </small>}
+    {hasSpecial && <div className="special-key"><span>深紫 −∞（掩码）</span><span>洋红 +∞</span><span>亮黄 NaN</span></div>}</section>;
 }
 export default MatrixHeatmapGL;

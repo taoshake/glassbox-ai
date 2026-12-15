@@ -14,7 +14,7 @@ import torch.nn.functional as F
 from ..models.minimind_ref import precompute_freqs_cis
 from ..models.registry import register_parameters
 from ..models.tokenizer_wrap import Tokenizer
-from .ops_catalog import CATALOG
+from .ops_catalog import recorded_operation
 from .vault import TensorVault
 
 
@@ -47,6 +47,7 @@ class _Recording:
         self.trace_id = f"tr_{uuid4().hex}"
         self.layer = None
         self.block = "embedding"
+        self.do_sample = True
         self.ops = []
         self.refs = {}
         self.started = self.step_started = perf_counter()
@@ -106,9 +107,10 @@ class _Recording:
             if value.source_id:
                 ref["source_tensor_id"] = value.source_id
             slots.append(ref)
+        lesson = recorded_operation(kind, attrs, do_sample=self.do_sample, vocab_size=self.model.config.vocab_size)
         self.ops.append({
             "op_index": len(self.ops), "op_id": op_id, "op_type": kind,
-            **CATALOG[kind].metadata(), "layer_idx": self.layer, "block": self.block,
+            **lesson.metadata(), "layer_idx": self.layer, "block": self.block,
             "parent_group": self.group, "inputs": slots, "params": params,
             "outputs": [{"slot": slot, "tensor_id": value.tensor_id} for slot, value in values.items()],
             "attributes": attrs or {}, "delta": delta, "duration_ms": elapsed,
@@ -236,6 +238,7 @@ class _Recording:
 
     def sample(self, logits, ids, settings):
         do_sample = settings.get("do_sample", True)
+        self.do_sample = do_sample
         temperature = settings.get("temperature", 0.85)
         penalty = settings.get("repetition_penalty", 1.0)
         k = settings.get("top_k", 50)

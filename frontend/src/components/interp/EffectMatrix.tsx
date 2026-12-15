@@ -22,7 +22,7 @@ export function EffectMatrix({ rows, label, tokenColumns }: EffectMatrixProps) {
       <thead><tr>
         <th scope="col">层 × {tokenColumns ? '词元' : '头'}</th>
         {matrix[0].map((_, col) => <th key={col} scope="col">
-          {tokenColumns ? tokenColumns[col] ?? `位置 ${col}` : `H${col}`}
+          {tokenColumns ? tokenColumns[col] ?? `位置 ${col+1}` : `头 ${col+1}`}
         </th>)}
       </tr></thead>
       <tbody>{matrix.map((row, layer) => <tr key={layer}>

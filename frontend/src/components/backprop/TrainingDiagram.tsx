@@ -15,8 +15,8 @@ function modulePaths(stage: TrainingNode | undefined) {
     : [[stage.id, node.id]]);
 }
 
-export function TrainingDiagram({ result, formId, busy, canRun, writeBack }: {
-  result?: BackwardTraceSummary; formId: string; busy: boolean; canRun: boolean; writeBack: boolean;
+export function TrainingDiagram({ active, result, formId, busy, canRun, writeBack }: {
+  active: boolean; result?: BackwardTraceSummary; formId: string; busy: boolean; canRun: boolean; writeBack: boolean;
 }) {
   const root = useMemo(() => buildTrainingGraph(result), [result]);
   const [location, setLocation] = useState<string[]>([]);
@@ -44,6 +44,7 @@ export function TrainingDiagram({ result, formId, busy, canRun, writeBack }: {
     const bounds = heading.getBoundingClientRect();
     if (bounds.bottom < 0 || bounds.top >= window.innerHeight) heading.scrollIntoView({ block: 'nearest' });
   }, [location]);
+  if (!active) return null;
   const crumbs = path.map((node, index) => ({
     label: node.label, onClick: index === path.length - 1 ? undefined
       : () => go(path.slice(1, index + 1).map(item => item.id), path[index + 1].id),
@@ -91,7 +92,7 @@ export function TrainingDiagram({ result, formId, busy, canRun, writeBack }: {
     {result && readout?.kind === 'module' && <TapeOperation key={result.backward_id + current.id}
       result={result} op={readout.op} direction={readout.direction} startSide={readout.side}
       tokenIndex={Math.min(tokenIndex, Math.max(0, result.tokens.length - 1))} setTokenIndex={setTokenIndex} showUpdate={update} />}
-    {result && readout?.kind === 'loss' && <LossOverview result={result} field={readout.field} />}
+    {result && readout?.kind === 'loss' && <LossOverview result={result} field={readout.field} tokenIndex={tokenIndex} onSelect={setTokenIndex}/>}
     {result && readout?.kind === 'optimizer' && <AdamWInspector key={result.backward_id + current.id}
       result={result} name={parameter} onSelect={setParameter} field={readout.field} />}
     {result && index >= 0 && <div className={styles.opNavigation} aria-label="浏览本次记录的模块">

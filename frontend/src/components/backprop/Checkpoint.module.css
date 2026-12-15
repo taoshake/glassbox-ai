@@ -27,6 +27,7 @@
 
 .note, .waiting {
   margin: 10px 0;
+  font-size: 13px;
 }
 
 .timeline {
@@ -57,18 +58,7 @@
   min-width: 0;
 }
 
-.matrix {
-  position: relative;
-}
-
-.matrix > [aria-hidden="true"] {
-  visibility: hidden;
-}
-
-.matrix > div + .waiting {
-  position: absolute;
-  inset: 0 auto auto 0;
-}
+.matrix { min-width: 0; }
 
 .matrices h4 {
   font-size: 14px;

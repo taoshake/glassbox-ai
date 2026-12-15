@@ -8,6 +8,7 @@ import type {
 } from '../../types/extended';
 import { formatScalar } from '../common/ScalarFormat';
 import { ConceptHelp } from '../common/ConceptHelp';
+import { KatexFormula } from '../common/KatexFormula';
 import { ParamChart } from './ParamChart';
 import styles from './SvdAndNeighbors.module.css';
 
@@ -95,6 +96,13 @@ function SpectrumView({ modelId, parameter }: { modelId: string; parameter: Para
         非有限值留空。−∞ {spectrum.stats.neg_inf_count}，+∞ {spectrum.stats.pos_inf_count}，NaN {spectrum.stats.nan_count}。
       </small>}
     </> : <>
+      <details className={styles.note}>
+        <summary>怎样从矩阵读出主要方向？</summary>
+        <KatexFormula latex={String.raw`W=U\,\mathrm{diag}(\sigma_1,\ldots,\sigma_r)\,V^\top,\qquad \sigma_1\ge\cdots\ge\sigma_r\ge0`}/>
+        <p>每个奇异值 σ 表示矩阵对一个方向的放大倍数。谱范数取最大的一个，弗罗贝尼乌斯范数取所有奇异值的平方和再开根。这里的条件数用最大值除以最小值，分母最低取 10⁻¹²。</p>
+        <KatexFormula latex={String.raw`E_k=\frac{\sum_{i=1}^k\sigma_i^2}{\sum_i\sigma_i^2},\quad p_i=\frac{\sigma_i}{\sum_j\sigma_j},\quad r_{\rm eff}=\exp(-\sum_{p_i>0}p_i\ln p_i)`}/>
+        <p>累计能量 E 看前 k 个方向占总平方和的比例。有效秩按奇异值本身的占比计算，越小说明越集中。全零矩阵的累计能量与有效秩都记为 0。</p>
+      </details>
       <Metrics items={[
         ['奇异值个数', String(spectrum.rank_total)], ['有效秩', formatScalar(spectrum.effective_rank)],
         ['谱范数', formatScalar(spectrum.spectral_norm)], ['弗罗贝尼乌斯范数 (Frobenius)', formatScalar(spectrum.frobenius_norm)],
@@ -184,7 +192,11 @@ function Neighbors({ modelId }: { modelId: string }) {
         : <label>词元编号 <input inputMode="numeric" placeholder="例如 42" value={id} onChange={event => setId(event.target.value)}/></label>}
       <button className="primary" disabled={!valid}>查询近邻</button>
     </form>
-    <p className={styles.note}>在当前模型的输入嵌入矩阵中按余弦相似度检索。文本查询使用分词后的第一个词元。</p>
+    <p className={styles.note}>文本查询只用分词后的第一个词元。近邻按向量方向排序，随机权重下相邻的词元可能语义无关。</p>
+    <details className={styles.note}><summary>方向接近和距离小有什么区别？</summary>
+      <KatexFormula latex={String.raw`\cos(x,y)=\frac{x^\top y}{\|x\|_2\|y\|_2},\qquad d(x,y)=\sqrt{\sum_i(x_i-y_i)^2}`}/>
+      <p>余弦越接近 1，两个词向量的方向越像。任一向量为零时，这里把相似度记作 0。L2 距离还会受向量长度影响。</p>
+    </details>
     {error && <p role="alert">{error}</p>}
     {query && !result && !error && <p role="status">正在检索词嵌入…</p>}
     {result && query && <>

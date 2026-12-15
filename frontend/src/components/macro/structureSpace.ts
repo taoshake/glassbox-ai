@@ -104,19 +104,26 @@ export function buildStructureSpace(structure: ModelStructure, expandedStageId: 
   return {cases, width, depth: expanded ? 5.65 : 3.9, focus: cases.find(c => c.open)};
 }
 
-export function cameraFrame(space: StructureSpace, viewport: { width:number; height:number }, part?: PlacedPart) {
+export function cameraFrame(space: StructureSpace, viewport: { width:number; height:number }, part?: PlacedPart, overhead=false) {
   const focus = space.focus;
   const narrow = viewport.width < 590;
-  const width = part ? Math.max(.95,part.size*3.6) : focus ? focus.width + (narrow ? .15 : 1.2) : space.width + .5;
-  const depth = part ? Math.max(.90,part.size*2.7) : space.depth + .25;
+  const head = part?.part.kind === 'head';
+  const width = head ? 3.95 : part ? Math.max(.95,part.size*3.6) : focus ? focus.width + (narrow ? .15 : 1.2) : space.width + .5;
+  const depth = head ? 3.55 : part ? Math.max(.90,part.size*2.7) : space.depth + .25;
   const height = part ? Math.max(.55,part.size*1.45) : 2.15;
   // Projecting the bounding box onto the view axes keeps even a long multi-layer
   // stack in frame. The selected layer is framed with some adjoining context.
-  const dx = narrow ? .96 : focus ? .32 : .52, dy = narrow ? 1.26 : focus ? .95 : 1.03, dz = 1.32;
+  // Flatter angles let a long model use the width of a short laptop screen.
+  const wide = Math.max(0, Math.min(1,(viewport.width / Math.max(viewport.height,1) - 2) / 1.05));
+  const dx = overhead ? 0 : head ? .17 : narrow ? .96 : (focus ? .32 : .52) * (1 - .65 * wide);
+  const dy = overhead ? 12 : narrow ? 1.26 : (focus ? .95 : 1.03) - wide * .22;
+  const dz = 1.32;
   const horizontal = Math.hypot(dx, dz), distance = Math.hypot(horizontal, dy);
   const spanX = (dz * width + dx * depth) / horizontal;
   const spanY = height * horizontal / distance + (dx * width + dz * depth) / horizontal * dy / distance;
-  const zoom = Math.max(.05, Math.min((viewport.width - 16) / spanX, (viewport.height - 26) / spanY));
-  const center: Point3 = part && focus ? [focus.x+part.at[0], .72, part.at[2]] : [focus?.x ?? 0, .68, 0];
+  const zoom = Math.max(.05, Math.min((viewport.width - 20) / spanX, (viewport.height - (part ? 45 : 28)) / spanY));
+  // The first and last heads share the same input lanes. Keep Q, K and V
+  // in the close-up when switching heads, including in the overhead view.
+  const center: Point3 = part && focus ? [focus.x+part.at[0], .72, head ? 0 : part.at[2]] : [focus?.x ?? 0, .68, 0];
   return {zoom, center, direction: [dx,dy,dz] as Point3};
 }

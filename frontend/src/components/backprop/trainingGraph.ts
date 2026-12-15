@@ -57,7 +57,8 @@ function moduleNodes(result: TrainingRecord, direction: ModuleDirection) {
       detail: tensor ? (tensor.shape.length ? tensor.shape.join(' × ') : '标量') : undefined,
       icon: op.block === 'self_attn' ? Waypoints : op.block === 'mlp' ? GitBranch : SquareStack,
       tone: direction === 'forward' ? 'blue' : 'violet', expandable: false,
-      explanation: moduleExplanations[op.block] ?? op.zh_explain, readout: { kind: 'module', op, direction },
+      explanation: direction === 'backward' ? op.zh_explain : moduleExplanations[op.block] ?? op.zh_explain,
+      readout: { kind: 'module', op, direction },
     };
     if (op.layer_idx === null) {
       nodes.push(node);
@@ -108,7 +109,7 @@ function lossNodes(result?: TrainingRecord): TrainingNode[] {
       explanation: '每个位置为词表中的每个候选词元打分。交叉熵使用这些分数计算正确词元的负对数概率。',
       readout: loss && { kind: 'module', direction: 'forward', side: 'input', op: loss } },
     { id: 'targets', label: '正确词元', icon: Target, tone: 'amber', detail: '文本中的下一个词元',
-      explanation: '把文本向后错开一个位置：每个输入位置的正确答案，就是紧随其后的词元。',
+      explanation: '把原句里的下一个词元当作当前目标。原句的最后一个位置没有后续词元，训练时跳过它。',
       readout: { kind: 'loss', field: 'targets' } },
     { id: 'nll', label: '逐位置损失', icon: Scale, tone: 'amber', detail: '比较预测与目标',
       explanation: '模型给正确词元的概率越低，负对数似然（NLL）越大。',
@@ -128,7 +129,7 @@ function lossNodes(result?: TrainingRecord): TrainingNode[] {
 
 const optimizerNodes: TrainingNode[] = [
   { id: 'gradient', label: '裁剪后梯度', icon: SlidersHorizontal, tone: 'violet', detail: '交给优化器',
-    explanation: '当所有参数的梯度范数超过阈值时，训练会按比例缩小梯度。AdamW 使用裁剪后的梯度。',
+    explanation: '把全部参数的梯度连起来，量出总长度。超过阈值时，各项按同一比例缩小，再交给 AdamW。',
     readout: { kind: 'optimizer', field: 'gradient' } },
   { id: 'first', label: '一阶动量', icon: TrendingUp, tone: 'mint', detail: '记录梯度方向',
     explanation: '一阶动量（m）是梯度的指数移动平均。本次独立单步追踪从零动量开始。',

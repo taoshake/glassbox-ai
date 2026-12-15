@@ -2,14 +2,17 @@ import { useEffect, useId, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, GitBranch } from 'lucide-react';
 import { fetchTensorSlice } from '../../api/client';
 import { useAppStore } from '../../store/useAppStore';
-import type { Token } from '../../types/api';
+import type { TraceSummary } from '../../types/api';
+import { layerGuide } from '../../content/principleGuides';
+import { LayerCalculation } from '../common/LayerCalculation';
+import { PrincipleCard } from '../common/PrincipleCard';
 import { GraphBreadcrumbs, type LessonCrumb } from '../common/LessonGraph';
 import { VectorMatrixMap } from '../common/VectorMatrixMap';
 import { expertsAt, type LayerPoint, type LayerVectors } from './layerNetwork';
 import styles from './InferenceLayerNetwork.module.css';
 
 const windowSize = 6;
-const rowHeight = 34;
+const rowHeight = 46;
 
 function AttentionWires({id, head, start, end, selected}: {
   id: string; head: number; start: number; end: number; selected: number;
@@ -52,7 +55,8 @@ function AttentionWires({id, head, start, end, selected}: {
 
 interface LayerNetworkProps {
   network: LayerVectors;
-  tokens: Token[];
+  trace: TraceSummary;
+  onInspect: (id:string,coord:number[])=>void;
   token: number;
   head: number;
   point: LayerPoint;
@@ -62,7 +66,8 @@ interface LayerNetworkProps {
   crumbs: LessonCrumb[];
 }
 
-export function InferenceLayerNetwork({ network, tokens, token, head, point, onSelect, onOpenGraph, onOpenGroup, crumbs }: LayerNetworkProps) {
+export function InferenceLayerNetwork({ network, trace, token, head, point, onSelect, onOpenGraph, onOpenGroup, onInspect, crumbs }: LayerNetworkProps) {
+  const {tokens} = trace;
   const hintId = useId();
   const [expanded, setExpanded] = useState(false);
   const step = network.checkpoints.find(item => item.id === point)!;
@@ -121,14 +126,19 @@ export function InferenceLayerNetwork({ network, tokens, token, head, point, onS
             })}
           </div>
         </div>
-        <p className={styles.legend}><span className={styles.keyLine} />注意力线越粗，关注越多　<span className={styles.keySkip} />所选词元的残差连接</p>
+        <p className={styles.legend}><span className={styles.keyLine} />输入连线越粗，注意力份额越大　<span className={styles.keySkip} />所选词元的残差连接</p>
         {tokens.length > windowSize && <small>仅显示第 {start + 1}–{end} 个词元之间的连线，共 {tokens.length} 个词元。</small>}
         <div className={styles.stepInfo}><p>{step.description}{routes.length > 0 && ` 本次选中了专家编号 ${routes.join('、')}。`}</p>
           <button onClick={() => onOpenGroup(step.groupId)}>查看{step.groupLabel}的运算 <ArrowRight size={14} /></button></div>
       </div>
-      <VectorMatrixMap tensor={step.tensor} title={title + '矩阵'} fixedAxes={step.id === 'head' ? [head] : []}
-        row={token} onSelectRow={index => onSelect(point, index, head)}
-        rowLabel={i => tokens[i].display} expanded={expanded} onExpandedChange={setExpanded} />
+      <div className={styles.diagram}>
+        <VectorMatrixMap tensor={step.tensor} title={title + '矩阵'} fixedAxes={step.id === 'head' ? [head] : []}
+          row={token} onSelectRow={index => onSelect(point, index, head)}
+          rowLabel={i => tokens[i].display} expanded={expanded} onExpandedChange={setExpanded} />
+        <PrincipleCard guide={layerGuide(network.layerIndex,network.expertOps.length>0)}
+          example={<LayerCalculation trace={trace} layer={network.layerIndex} token={token}
+            onToken={position=>select(point,position)} onOpen={(op,coord)=>onInspect(op.op_id,coord)}/>}/>
+      </div>
     </div>
   </section>;
 }

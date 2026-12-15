@@ -24,7 +24,7 @@ export function contributionLabel(component: DLAComponent) {
   if (component.layer_idx === null) return component.name === 'embedding' ? '词嵌入' : component.name;
   return component.head_idx === null
     ? `第 ${component.layer_idx + 1} 层 · ${component.name === 'mlp' ? '前馈网络' : component.name}`
-    : `第 ${component.layer_idx + 1} 层 · 注意力头 ${component.head_idx}`;
+    : `第 ${component.layer_idx + 1} 层 · 注意力头 ${component.head_idx+1}`;
 }
 
 export function headContributions(components: readonly DLAComponent[]) {

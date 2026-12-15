@@ -27,7 +27,50 @@ type GraphLayout = {
   graph: Graph;
   positions: Map<string, XYPosition>;
   paths: Map<string, string>;
+  ports?: Map<string, {incoming?: Position; outgoing?: Position}>;
 };
+
+// Only fold a linear overview. Layers with branches and residual connections
+// still use the routed ELK graph below.
+function overviewColumns(count: number, viewport: HTMLElement) {
+  let best = count;
+  let bestScale = 0;
+  for (let cols = count; cols >= 1; cols--) {
+    const rows = Math.ceil(count / cols);
+    const xFit = viewport.clientWidth / (cols * width + (cols - 1) * 48);
+    const yFit = viewport.clientHeight / (rows * height + (rows - 1) * 42);
+    const scale = Math.min(xFit, yFit, 1.3);
+    if (scale > bestScale) {
+      bestScale = scale;
+      best = cols;
+    }
+  }
+  return best;
+}
+
+function foldedOverview(graph: Graph, columns: number): GraphLayout {
+  const positions = new Map<string, XYPosition>();
+  const paths = new Map<string, string>();
+  const ports: NonNullable<GraphLayout['ports']> = new Map();
+  for (const [index, node] of graph.nodes.entries()) {
+    const row = Math.floor(index / columns);
+    const column = row % 2 === 0 ? index % columns : columns - 1 - index % columns;
+    positions.set(node.id, {x: column * (width + 48), y: row * (height + 42)});
+    ports.set(node.id, {});
+  }
+  for (const edge of graph.edges) {
+    const start = positions.get(edge.source)!;
+    const end = positions.get(edge.target)!;
+    const down = start.y !== end.y;
+    const right = start.x < end.x;
+    ports.get(edge.source)!.outgoing = down ? Position.Bottom : right ? Position.Right : Position.Left;
+    ports.get(edge.target)!.incoming = down ? Position.Top : right ? Position.Left : Position.Right;
+    const path = down ? `M${start.x + width/2} ${start.y + height} V${end.y}`
+      : `M${right ? start.x+width : start.x} ${start.y + height/2} H${right ? end.x : end.x+width}`;
+    paths.set(edge.id, path);
+  }
+  return {graph, positions, paths, ports};
+}
 
 async function arrange(graph: Graph): Promise<GraphLayout> {
   const specification: ElkNode = {
@@ -57,20 +100,20 @@ async function arrange(graph: Graph): Promise<GraphLayout> {
   return { graph, positions, paths };
 }
 
-type Card = Node<{ item: ComputeNode; energyRatio: number | null }, 'operation'>;
+type Card = Node<{ item: ComputeNode; energyRatio: number | null; incoming?:Position; outgoing?:Position }, 'operation'>;
 type Wire = Edge<{ path: string }, 'dependency'>;
 
-const OpCard = memo(function OpCard({ data: { item, energyRatio }, selected }: NodeProps<Card>) {
+const OpCard = memo(function OpCard({ data: { item, energyRatio, incoming, outgoing }, selected }: NodeProps<Card>) {
   const [title, subtitle] = item.title.split(/\s*[（(]/, 2);
   const norm = item.output?.stats?.l2_norm ?? null;
   const energyLabel = energyRatio === null ? '缺少有限值能量统计' :
     `输出能量（L2 范数的平方）占当前图最大输出能量的 ${(energyRatio * 100).toPrecision(4)}%`;
   return <>
-    <Handle type="target" position={Position.Left} isConnectable={false} className={styles.port} />
+    {incoming && <Handle type="target" position={incoming} isConnectable={false} className={styles.port} />}
     <button type="button" className={styles.card} aria-pressed={selected} aria-label={item.title}
       style={{ '--node-color': nodeColor(item) } as CSSProperties}>
       <span className={styles.index}><span>{item.layer === null ? '模型' : `第 ${item.layer + 1} 层`}</span>
-        <span>{item.ops.length === 1 ? item.op.op_id : `${item.ops.length} 个算子`}</span></span>
+        <span title={item.op.op_id}>{item.ops.length === 1 ? `第 ${item.op.op_index+1} 步` : `${item.ops.length} 个算子`}</span></span>
       <strong>{title}</strong><span className={styles.subtitle}>{subtitle?.replace(/[)）]$/, '') ?? item.op.op_type}</span>
       <span className={styles.shape} title={item.output?.name}>输出 [{item.output?.shape.join(', ') ?? '—'}]</span>
       <span className={styles.metrics}><span title={`输出 L2 范数 ${norm ?? '—'}`}>L2 {formatScalar(norm, 3)}</span>
@@ -78,7 +121,7 @@ const OpCard = memo(function OpCard({ data: { item, energyRatio }, selected }: N
       <span className={styles.energy} title={energyLabel} aria-label={energyLabel}>
         <span style={{ width: `${100 * (energyRatio ?? 0)}%` }} /></span>
     </button>
-    <Handle type="source" position={Position.Right} isConnectable={false} className={styles.port} />
+    {outgoing && <Handle type="source" position={outgoing} isConnectable={false} className={styles.port} />}
   </>;
 });
 
@@ -110,7 +153,30 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
 
   const [layout, setLayout] = useState<GraphLayout | null>(null);
   const [failedGraph, setFailedGraph] = useState<Graph | null>(null);
+  const flow = useRef<ReactFlowInstance<Card, Wire> | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(0);
+  const linear = level === 'macro' && graph.edges.length === graph.nodes.length-1 &&
+    graph.edges.every((edge,i)=>edge.source===graph.nodes[i].id && edge.target===graph.nodes[i+1].id);
   useEffect(() => {
+    const host = stage.current;
+    if (!linear || !host) return;
+    let frame = 0;
+    const measure = () => {
+      if (!host.clientWidth || !host.clientHeight) return;
+      setColumns(overviewColumns(graph.nodes.length,host));
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        void flow.current?.fitView({padding:.12,maxZoom:1.12});
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [linear,graph]);
+  useEffect(() => {
+    if (linear) return;
     let current = true;
     Promise.resolve().then(async () => {
       if (!current) return;
@@ -122,9 +188,12 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
       }
     });
     return () => { current = false; };
-  }, [graph]);
+  }, [graph,linear]);
 
-  const positioned = layout?.graph === graph ? layout : null;
+  const positioned = useMemo(() => {
+    if (linear) return columns ? foldedOverview(graph,columns) : null;
+    return layout?.graph === graph ? layout : null;
+  },[linear,columns,graph,layout]);
   const nodes = useMemo<Card[]>(() => {
     if (!positioned) return [];
     const maxNorm = graph.nodes.reduce((max, node) => Math.max(max, node.output?.stats?.l2_norm ?? 0), 0);
@@ -132,24 +201,34 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
       const norm = item.output?.stats?.l2_norm;
       const energyRatio = norm == null ? null : maxNorm === 0 ? 0 : (norm / maxNorm) ** 2;
       return { id: item.id, type: 'operation', position: positioned.positions.get(item.id)!, width, height,
-        data: { item, energyRatio }, selected: item === selected };
+        data: { item, energyRatio, ...(positioned.ports?.get(item.id) ?? {incoming:Position.Left, outgoing:Position.Right}) },
+        selected: item === selected };
     });
   }, [graph, positioned, selected]);
   const edges = useMemo<Wire[]>(() => positioned ? graph.edges.map(edge => {
     const outgoing = edge.source === selected?.id, incoming = edge.target === selected?.id;
-    const color = incoming ? '#6756ba' : outgoing ? '#b24d62' : edge.residual ? '#9a651a' : '#9d95af';
+    const color = incoming ? '#1566d2' : outgoing ? '#7444d3' : edge.residual ? '#9a651a' : '#879bb6';
     return { ...edge, type: 'dependency', data: { path: positioned.paths.get(edge.id) ?? '' },
       zIndex: incoming || outgoing ? 1 : 0, markerEnd: { type: MarkerType.ArrowClosed, color },
       style: { stroke: color, strokeWidth: incoming || outgoing ? 3 : 1.8, strokeDasharray: edge.residual ? '7 4' : undefined },
     };
   }) : [], [graph, positioned, selected]);
 
-  const flow = useRef<ReactFlowInstance<Card, Wire> | null>(null);
-  const stage = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [searchStatus, setSearchStatus] = useState('');
   const previousMatch = useRef(-1);
   useEffect(() => { previousMatch.current = -1; setSearchStatus(''); }, [query, graph]);
+
+  function chooseScope(next: LayerScope) {
+    setScope(next);
+    if (next === 'all' || selected?.layer === next) return;
+    const from = trace.ops.find(op=>op.op_id===selectedOpId);
+    const layer = trace.ops.filter(op=>op.layer_idx===next);
+    const matching = from && layer.find(op=>op.block===from.block && op.op_type===from.op_type &&
+      op.attributes.expert_idx===from.attributes.expert_idx);
+    const destination = matching ?? layer[0];
+    if (destination) onSelect(destination.op_id);
+  }
 
   function focusNode(node: ComputeNode) {
     const position = positioned?.positions.get(node.id);
@@ -176,13 +255,18 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
       if (selected) focusNode(selected);
       return;
     }
-    const matches = graph.nodes.flatMap(node => {
+    const targets = level==='atomic' && activeScope!=='all'
+      ? graph.nodes.filter(node=>node.layer===activeScope)
+      : graph.nodes;
+    const matches = targets.flatMap(node => {
       if (node.title.toLowerCase().includes(term)) return [{ node, op: node.op }];
       return node.ops.filter(op => [op.op_id, op.op_type, op.display_name, op.parent_group].some(text => text.toLowerCase().includes(term)))
         .map(op => ({ node, op }));
     });
     if (!matches.length) {
-      setSearchStatus('未找到匹配算子');
+      setSearchStatus(level==='atomic' && activeScope!=='all'
+        ? `第 ${activeScope+1} 层未找到匹配算子。可切换到「全部层」搜索整条记录。`
+        : '未找到匹配算子');
       return;
     }
     const index = (previousMatch.current + 1) % matches.length;
@@ -211,10 +295,13 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
       <div className={styles.heading}><h3>分层计算图</h3><span>{nodes.length || graph.nodes.length} 个节点 · {graph.edges.length} 条依赖</span></div>
       <div className={styles.switches} role="group" aria-label="计算图粒度">
         {levels.map(([id, label]) => <button type="button" key={id} aria-pressed={id === level}
-          onClick={() => setLevel(id)}>{label}</button>)}
+          onClick={() => {
+            if (id==='atomic' && level!=='atomic' && selected?.layer!=null) setScope(selected.layer);
+            setLevel(id);
+          }}>{label}</button>)}
       </div>
       {level === 'atomic' && <select aria-label="展开原子算子的层" value={activeScope}
-        onChange={event => setScope(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
+        onChange={event => chooseScope(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
         {layers.map(layer => <option key={layer} value={layer}>第 {layer + 1} 层</option>)}<option value="all">全部层</option>
       </select>}
       <form className={styles.search} onSubmit={locate}>
@@ -224,21 +311,23 @@ export function ComputeGraph2D({ trace, selectedOpId, onSelect, onNodeChange }: 
     </div>
     {searchStatus && <p role="status" className={styles.searchStatus}>{searchStatus}</p>}
     <div ref={stage} className={styles.stage}>
-      {positioned && nodes.length > 0 ? <ReactFlow<Card, Wire> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+      {positioned && nodes.length > 0 ? <ReactFlow<Card, Wire> key={linear ? columns : level} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
         onInit={instance => { flow.current = instance; }} onNodeClick={(_, node) => onSelect(node.data.item.op.op_id)}
         onNodeDoubleClick={(_, node) => expand(node.data.item)}
         nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
         zoomOnDoubleClick={false} deleteKeyCode={null} minZoom={0.02} maxZoom={2.6} fitView
         fitViewOptions={{ nodes: initialNodes, padding: 0.12, maxZoom: 1.12 }}
         ariaLabelConfig={labels} colorMode="light">
-        <Background gap={18} size={1} color="#d5d0e2" />
-        <Controls showInteractive={false} fitViewOptions={{ padding: 0.12, maxZoom: 1.12 }} />
+        <Background gap={18} size={1} color="#c3d4ef" />
+        <Controls orientation="horizontal" showInteractive={false} fitViewOptions={{ padding: 0.12, maxZoom: 1.12 }} />
         <MiniMap<Card> pannable zoomable ariaLabel="计算图导航缩略图" style={{ width: 116, height: 70 }}
-          nodeColor={node => nodeColor(node.data.item)} bgColor="#fcfbff" maskColor="#dad6e688" maskStrokeColor="#9182b4" />
+          nodeColor={node => nodeColor(node.data.item)} bgColor="#f6f9ff" maskColor="#cfdcf188" maskStrokeColor="#809bcf" />
       </ReactFlow> : <div role="status" className={styles.message}>{failedGraph === graph ? '计算图布局失败，请切换粒度重试。' :
         !graph.nodes.length ? '当前追踪没有算子记录。' : '正在排列计算依赖…'}</div>}
     </div>
-    <div className={styles.legend}><span>上游输入</span><span>下游输出</span><span>残差旁路</span></div>
+    <div className={styles.legend}><span>上游输入</span><span>下游输出</span><span>残差旁路</span>
+      <small>{level==='atomic' && activeScope!=='all' ? `正在搜索第 ${activeScope+1} 层，其他层折叠显示。` : '点节点看详情，双击展开内部步骤。'}条形长度表示输出平方和相对本图最大值的比例。</small>
+    </div>
   </section>;
 }
 

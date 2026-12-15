@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefOb
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronLeft, ChevronRight, CornerDownRight, MoveHorizontal } from 'lucide-react';
 import { fetchTensorSlice } from '../../api/client';
+import { useAppStore } from '../../store/useAppStore';
 import type { OpRecord, Slot, TensorRef, TraceSummary } from '../../types/api';
 import { exactScalar } from '../common/ScalarFormat';
 import { VectorMatrixMap } from '../common/VectorMatrixMap';
@@ -20,6 +21,10 @@ const slotNames: Record<string, string> = {
   sigmoid: '门控系数', rsqrt: '均方根倒数', row_max: '行最大值', exp: '指数值', x_sq: '平方值',
   mean_sq: '平方均值', x_norm: '归一化向量',
 };
+export function slotLabel(slot:string) {
+  const expert = /^expert_(\d+)$/.exec(slot);
+  return expert ? '专家 '+expert[1]+' 的输出' : slotNames[slot] ?? slot;
+}
 
 function routedPositions(tensor: TensorRef, op: OpRecord, trace: TraceSummary) {
   if (op.op_type !== 'moe.weighted_combine' || !tensor.axis_names.includes('routed_token')) return op.attributes.routed_tokens;
@@ -31,7 +36,7 @@ function SlotPicker({ slots, index, onChange, label }: {
 }) {
   if (slots.length <= 1) return null;
   return <label>{label}<select value={index} onChange={event => onChange(Number(event.target.value))}>
-    {slots.map((item, i) => <option value={i} key={item.slot}>{slotNames[item.slot] ?? item.slot} ({item.slot})</option>)}
+    {slots.map((item, i) => <option value={i} key={item.slot} title={item.slot}>{slotLabel(item.slot)}</option>)}
   </select></label>;
 }
 
@@ -45,6 +50,9 @@ function ValueRows({ tensor, before, delta, fixed, start, end, onInspect, select
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const activeButton = useRef<HTMLButtonElement>(null);
+  const lessonTarget = useAppStore(state=>state.lessonTarget);
+  const lessonRow = useRef<HTMLTableRowElement>(null);
+  const showLesson = lessonTarget?.tensorId === tensor.tensor_id && focusIndex === lessonTarget.index;
   const large = end - start > 128;
   const virtual = useVirtualizer({count: end - start, getScrollElement: () => scroll.current,
     estimateSize: () => 36, overscan: 6, enabled: large, scrollPaddingStart: 36});
@@ -71,6 +79,11 @@ function ValueRows({ tensor, before, delta, fixed, start, end, onInspect, select
   useEffect(() => {
     if (large && values && focusIndex !== undefined) virtual.scrollToIndex(focusIndex - start, {align: 'auto'});
   }, [large, values, focusIndex, start, virtual]);
+  useEffect(()=>{
+    if (!showLesson || !values || large || end-start!==1) return;
+    const frame=requestAnimationFrame(()=>lessonRow.current?.scrollIntoView({block:'nearest'}));
+    return ()=>cancelAnimationFrame(frame);
+  },[showLesson,values,large,start,end]);
   useEffect(() => {
     if (!values || !selected || !window.matchMedia('(min-width: 900px)').matches) return;
     const frame = requestAnimationFrame(() => activeButton.current?.scrollIntoView({block: 'nearest', inline: 'nearest'}));
@@ -94,8 +107,9 @@ function ValueRows({ tensor, before, delta, fixed, start, end, onInspect, select
     const coord = [...fixed, start + i];
     const label = rowLabel(start + i);
     const chosen = !!onInspect && selected?.join() === coord.join();
-    return <tr key={i} style={large ? {height: 36} : undefined} data-focused={focusIndex === start + i || chosen || undefined}>
-      <th scope="row">{start + i}{label && <span className={styles.rowLabel}>{label}</span>}</th>
+    const lesson = showLesson && lessonTarget.index===start+i;
+    return <tr key={i} ref={lesson?lessonRow:undefined} style={large ? {height: 36} : undefined} data-focused={focusIndex === start + i || chosen || undefined}>
+      <th scope="row">{start + i}{(label || lesson) && <span className={styles.rowLabel}>{lesson ? lessonTarget.token : label}</span>}</th>
       {values.map((column, j) => {
         const number = column[i];
         const value = vectorValue(number, fullPrecision);
@@ -109,7 +123,11 @@ function ValueRows({ tensor, before, delta, fixed, start, end, onInspect, select
           </span>{isOutput
           ? <button ref={chosen ? activeButton : undefined} aria-label={`查看输出坐标 [${coord.join(', ')}] 的计算过程，值为 ${exact}`}
             data-cell-selected={chosen} aria-pressed={chosen} onClick={() => onInspect(coord)}>{value}<CornerDownRight size={12}/></button>
-          : <span>{value}</span>}</div></td>;
+          : <span>{value}</span>}</div>
+          {lesson && isOutput && !large && <span className={styles.lessonResult}>
+            「{lessonTarget.token}」的概率 {number.toLocaleString('zh-CN',{style:'percent',maximumSignificantDigits:4})}
+          </span>}
+        </td>;
       })}
     </tr>;
   })}{large && spacer(virtual.getTotalSize() - (visible.at(-1)?.end ?? 0))}</>;
@@ -123,12 +141,16 @@ function VectorTable({ tensor, before, delta, op, slot, cursor, onMove, onInspec
   const { fixed, start: pageStart, end: pageEnd, extent, axis, pageKey } = useMemo(
     () => vectorWindow(tensor, op, slot, cursor, routedPositions(tensor, op, trace)), [tensor, op, slot, cursor, trace]);
   const [expanded, setExpanded] = useState(false);
+  const lessonTarget = useAppStore(state=>state.lessonTarget);
+  const [showNearby, setShowNearby] = useState(false);
+  const lesson = lessonTarget?.tensorId===tensor.tensor_id && lessonTarget.index===cursor[pageKey];
+  const single = lesson && !showNearby;
   const [overflows, setOverflows] = useState(false);
   const hintId = useId();
   const scroll = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
-  const start = expanded ? 0 : pageStart;
-  const end = expanded ? extent : pageEnd;
+  const start = single ? lessonTarget.index : expanded ? 0 : pageStart;
+  const end = single ? start+1 : expanded ? extent : pageEnd;
   useEffect(() => {
     const viewport = scroll.current;
     if (!viewport || !table.current) return;
@@ -140,7 +162,7 @@ function VectorTable({ tensor, before, delta, op, slot, cursor, onMove, onInspec
     return () => observer.disconnect();
   }, [tensor, fullPrecision]);
   if (!extent || tensor.shape.includes(0)) return <p>{label}为空。</p>;
-  const paging = extent > vectorPageSize;
+  const paging = !single && extent > vectorPageSize;
   const rowLabel = (i: number) => {
     if (['key_token', 'query_token', 'token'].includes(axis)) return trace.tokens[i]?.display;
     if (axis === 'vocab') return vocabularyLabel(trace, i);
@@ -152,7 +174,10 @@ function VectorTable({ tensor, before, delta, op, slot, cursor, onMove, onInspec
     else field.value = String(start);
   };
   return <section className={styles.vectorTable} aria-label={label}>
-    <div className={styles.tableTitle}><h4>{label}</h4>
+    <div className={styles.tableTitle}><h4>{single ? `在记录里找到了「${lessonTarget.token}」` : label}</h4>
+      {lesson && <button onClick={()=>{setShowNearby(!showNearby);setExpanded(false);}}>
+        {single?'查看相邻候选':'只看课堂答案'}
+      </button>}
       <label title="默认显示最多六位有效数字"><input type="checkbox" checked={fullPrecision}
         onChange={event => onPrecision(event.target.checked)}/> 完整数值</label>
       {paging && <button aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
@@ -163,10 +188,10 @@ function VectorTable({ tensor, before, delta, op, slot, cursor, onMove, onInspec
       aria-describedby={overflows ? hintId : undefined} tabIndex={overflows ? 0 : undefined}>
       <table ref={table} aria-rowcount={end - start + 1} data-compare={before && delta && !fullPrecision ? true : undefined}><thead><tr>
         <th scope="col" title={axisLabel(axis)} aria-label={axisLabel(axis)}>{axisLabel(axis)}</th>
-        {before && <th scope="col">运算前</th>}
-        <th scope="col">{before ? '运算后' : '数值'}</th>{delta && <th scope="col" aria-label="变化量（运算后减运算前）" title="运算后减运算前">变化量<span className={styles.deltaFormula}>（后 − 前）</span></th>}
+        {before && <th scope="col">{single?'候选分数':'运算前'}</th>}
+        <th scope="col">{single ? '换算后的概率' : before ? '运算后' : '数值'}</th>{delta && !single && <th scope="col" aria-label="变化量（运算后减运算前）" title="运算后减运算前">变化量<span className={styles.deltaFormula}>（后 − 前）</span></th>}
       </tr></thead><tbody><ValueRows key={JSON.stringify([tensor.tensor_id, before?.tensor_id, delta?.tensor_id, fixed, start, end])}
-        {...{tensor, before, delta, fixed, start, end, onInspect, selected, fullPrecision, rowLabel, scroll}} focusIndex={cursor[pageKey]}/></tbody></table>
+        {...{tensor, before, fixed, start, end, onInspect, selected, fullPrecision, rowLabel, scroll}} delta={single ? undefined : delta} focusIndex={cursor[pageKey]}/></tbody></table>
     </div>
     {paging && <div className={styles.pager}>
       <small>第 {start}–{end - 1} 项</small>
@@ -176,6 +201,15 @@ function VectorTable({ tensor, before, delta, op, slot, cursor, onMove, onInspec
         onBlur={event => jump(event.currentTarget)} onKeyDown={event => { if (event.key === 'Enter') jump(event.currentTarget); }}/></label>
     </div>}
     {onInspect && <p className={styles.note}><CornerDownRight size={12}/>点一个输出值，可查看{op.supports_provenance ? '它的计算过程' : '完整读数与运算规则'}。</p>}
+    {single && <div className={styles.tryAgain}>
+      <span>换你来试。只给「春生，」，你觉得它会接什么？</span>
+      <button onClick={()=>{
+        useAppStore.setState({promptText:'春生，'});
+        const input=document.getElementById('inference-text');
+        input?.focus({preventScroll:true});
+        window.scrollTo(0,0);
+      }}>把开头填到输入框</button>
+    </div>}
   </section>;
 }
 
@@ -266,7 +300,7 @@ function VectorInspection({ trace, op, slot, tensor, label, before, delta, curso
       {axis === 'vocab' && <button onClick={() => {
         if (tensor.axis_names.includes('token')) onMove('token', trace.tokens.length - 1);
         onMove(pageKey, sampled.sampled_token_id);
-      }}>定位采样词元「{sampled.sampled_token_text}」</button>}
+      }}>定位选中的词元「{sampled.sampled_token_text}」</button>}
     </div>
     <VectorMatrixMap tensor={tensor} fixedAxes={planes} title={rowAxis ? `${label} · ${axisLabel(rowAxis)} × ${axisLabel(axis)}` : label} row={row}
       selectedColumn={selected?.at(-1) ?? position[pageKey]}

@@ -20,7 +20,7 @@ export function ModelLearningNote({ state }: { state?: WeightState & {surgery_ed
   const trained = (state?.training_steps ?? 0) > 0;
   const Icon = trained ? CheckCircle2 : Shuffle;
   const label = weightLabel(state);
-  const explanation = initial ? '这个小模型还没从文本学过接龙规律，所以接出来的话可能读不通。'
+  const explanation = initial ? '模型还没学过接龙，预测可能读不通。'
     : state?.surgery_edited ? '这次预测使用了实验中修改过的权重或中间数值。'
     : state?.training_steps ? '这里展示的是模型用当时的权重作出的预测。'
     : state?.weight_origin === 'checkpoint' ? '权重文件加载前的训练步数未知。'
@@ -29,7 +29,7 @@ export function ModelLearningNote({ state }: { state?: WeightState & {surgery_ed
     <div className={styles.notice} data-tone={trained ? 'trained' : undefined}>
       <div><strong><Icon size={14} />{label}{trained && state?.surgery_edited && state.trained_corpus && `（${state.trained_corpus}）`}</strong><span>{explanation}</span></div>
       <button onClick={() => { setVisited(true); dialog.current?.showModal(); }}>
-        <FlaskConical size={15} />对比未训练与训练 100 步
+        <FlaskConical size={15} />对比训练 100 步
       </button>
     </div>
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="season-lesson-title">

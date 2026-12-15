@@ -21,7 +21,7 @@ export function cellAt(view:View,x:number,y:number,rows:number,cols:number):[num
   if(x<0||y<0||x>=1||y>=1||!rows||!cols)return null;
   return [Math.min(rows-1,Math.floor((view.top+y/view.zoom)*rows)),Math.min(cols-1,Math.floor((view.left+x/view.zoom)*cols))];
 }
-export const palettes={RdBu:['275baf','222936','e65a48'],Viridis:['440154','3b528b','21918c','5ec962','fde725'],Magma:['000004','51127c','b73779','fc8961','fcfdbf'],AbsLog:['111827','24536c','ec9e42','fff5a4']};
+export const palettes={RdBu:['c55122','f1a86e','f5f8fd','80adee','205bca'],Viridis:['440154','3b528b','21918c','5ec962','fde725'],Magma:['000004','51127c','b73779','fc8961','fcfdbf'],AbsLog:['111827','24536c','ec9e42','fff5a4']};
 export type Palette=keyof typeof palettes;
 export function colorTable(name:Palette){
   const stops=palettes[name].map(hex=>[0,2,4].map(start=>parseInt(hex.slice(start,start+2),16)));

@@ -3,6 +3,22 @@ import {api} from '../api/client';
 import {useAppStore as store} from '../store/useAppStore';
 import type {HealthInfo,ModelSummary,TraceSummary} from '../types/api';
 const model:ModelSummary={model_id:'mdl',name:'测试',device:'cpu',config:{},active_params:32,total_params:32,param_count_breakdown:{}};
+it('自定义导入失败只通知表单，重试使用修改后的文件并切换模型，不触发旧模型推理',async()=>{
+  store.setState({activeModelId:'prior',activeTrace:trace});
+  const load=vi.spyOn(api,'loadModel').mockRejectedValueOnce(new Error('权重损坏')).mockResolvedValue(model);
+  const forward=vi.spyOn(api,'forward');
+  const onError=vi.fn();
+  const request={preset:'minimind-micro',checkpoint_path:'broken.pth'};
+  await store.getState().loadModel(request,onError);
+  expect(onError).toHaveBeenCalledWith('权重损坏');
+  expect(store.getState()).toMatchObject({activeModelId:'prior',activeTrace:trace,error:null});
+  const corrected={...request,checkpoint_path:'working.safetensors'};
+  await store.getState().loadModel(corrected,onError);
+  expect(load).toHaveBeenLastCalledWith(corrected);
+  expect(store.getState()).toMatchObject({activeModelId:'mdl',activeTrace:null,error:null});
+  expect(onError).toHaveBeenCalledTimes(1);
+  expect(forward).not.toHaveBeenCalled();
+});
 it('等待另一项目录刷新时也能使用当前请求已经读到的训练模型',async()=>{
   let first!: (rows:ModelSummary[])=>void, second!: (rows:ModelSummary[])=>void;
   vi.spyOn(api,'models').mockImplementationOnce(()=>new Promise(resolve=>{first=resolve;}))
@@ -32,6 +48,29 @@ it('从高级图打开首个算子时定位到读数，从主导航打开时回�
   expect(store.getState()).toMatchObject({stepperEntryOpId:'op_000',selectedTensorId:'embedding'});
   store.getState().jumpToWorkbench('stepper');
   expect(store.getState().stepperEntryOpId).toBeNull();
+});
+it('从入门课带着同一次训练记录和正确答案坐标进入工作台，避免重新抽样',async()=>{
+  const op={op_id:'raw',op_type:'sampling.raw_probs',layer_idx:null,outputs:[{slot:'out',tensor_id:'probabilities'}]};
+  const recorded={...trace,training_steps:100,ops:[op as TraceSummary['ops'][number]]};
+  vi.spyOn(api,'models').mockResolvedValue([{...model,training_steps:100}]);
+  vi.spyOn(api,'trace').mockResolvedValue(recorded);
+  const predict=vi.spyOn(api,'forward');
+  const opened=await store.getState().openLessonTrace(recorded,'raw',[3580],'秋');
+  expect(opened).toBe(true);
+  expect(predict).not.toHaveBeenCalled();
+  expect(store.getState()).toMatchObject({activeTrace:recorded,stepperEntryOpId:'raw',selectedCoord:[3580],
+    selectedTensorId:'probabilities',lessonTarget:{tensorId:'probabilities',index:3580,token:'秋'}});
+});
+it('入门课记录被淘汰后只用原输入和相同选词规则重读，模型变更则停止',async()=>{
+  const recorded={...trace,training_steps:100,ops:[{op_id:'first',outputs:[{tensor_id:'input'}]} as TraceSummary['ops'][number]]};
+  vi.spyOn(api,'models').mockResolvedValueOnce([{...model,training_steps:100}]).mockResolvedValue([{...model,training_steps:101}]);
+  vi.spyOn(api,'trace').mockRejectedValue(new Error('已淘汰'));
+  const predict=vi.spyOn(api,'forward').mockResolvedValue({...recorded,trace_id:'new'});
+  await store.getState().openLessonTrace(recorded);
+  expect(predict).toHaveBeenCalledWith({model_id:'mdl',text:recorded.text,add_bos:false,sampling:{do_sample:false,temperature:1,repetition_penalty:1}});
+  expect(store.getState().activeTrace?.trace_id).toBe('new');
+  await expect(store.getState().openLessonTrace(recorded)).rejects.toThrow('已被移除或再次训练');
+  expect(predict).toHaveBeenCalledTimes(1);
 });
 const trace:TraceSummary={model_id:'mdl',trace_id:'tr',text:'我爱数学',tensors:{},ops:[],tokens:[],total_ops:0,next_token:{id:1,token:'A',display:'A',utf8_bytes:[65],byte_length:1,prob:1,sampled_token_id:1,sampled_token_text:'A',sampled_prob:1,top_candidates:[]},timing_ms:2};
 beforeEach(()=>store.setState(store.getInitialState(),true));afterEach(()=>vi.restoreAllMocks());

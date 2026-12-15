@@ -1,5 +1,4 @@
 import { AdvancedHeading } from '../components/common/AdvancedHeading';
-import { SectionPrincipleStrip } from '../components/common/PrincipleCard';
 import { SECTION_GUIDES } from '../content/principleGuides';
 import interpPrismArt from '../assets/illustrations/interp-prism.jpg';
 import { useId, useState, type KeyboardEvent } from 'react';
@@ -42,8 +41,12 @@ export default function InterpWorkbench() {
 
   return <main className={styles.workbench}>
     <AdvancedHeading
-      title="机械可解释性与精度透镜"
-      subtitle="用逐层解码、直接归因、因果激活修补与量化对比四把科研透镜，看清答案是在哪一层、由谁算出来的。"
+      title="可解释性透镜"
+      subtitle={['把每一层的结果提前拿去预测，看看模型从哪一层开始改变答案。',
+        '选一个候选词，比较各层的注意力和前馈网络给它加了多少分。',
+        '把原句中的部分信息放回改写后的句子，观察预测怎样变化。',
+        '同一句话用不同精度计算，找出差异最大的步骤。'][tab]}
+      guide={SECTION_GUIDES[labs[tab].guideKey]}
       illustration={interpPrismArt}
       icon={AudioLines}
     />
@@ -57,10 +60,9 @@ export default function InterpWorkbench() {
         </button>
       )}
     </div>
-    {labs.map(({ id, guideKey, Panel }, index) =>
+    {labs.map(({ id, Panel }, index) =>
       <div role="tabpanel" key={id} id={`${prefix}-panel-${id}`} aria-labelledby={`${prefix}-tab-${id}`}
         hidden={index !== tab}>
-        <SectionPrincipleStrip guide={SECTION_GUIDES[guideKey]} defaultOpen />
         {modelId
           ? <Panel key={JSON.stringify([modelId, promptText, addBos])} modelId={modelId} promptText={promptText} addBos={addBos} />
           : <div className={styles.section}>

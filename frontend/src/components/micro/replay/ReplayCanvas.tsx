@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { Line } from '@react-three/drei';
 import { RotateCcw, ScanLine } from 'lucide-react';
 import { exactScalar, formatScalar } from '../../common/ScalarFormat';
+import { CameraGestures, useDragSurface, type DragMode } from '../../common/CameraGestures';
 import { LabelProjector, SceneLabelOverlay, type SceneLabel } from '../../macro/SceneLabels';
 import { axisLabel } from '../vectorSlice';
 import { replayPlaneCoord } from './replayData';
@@ -65,7 +66,7 @@ function projectedLabels(items: PlottedPlane[]): SceneLabel[] {
   const labels: SceneLabel[] = items.map(({plane,plot}) => ({
     id: plane.key, active: plane.role === 'output',
     text: planeName(plane),
-    position: [plot.x, .03, plot.z - plot.depth/2 -.13],
+    position: [plot.x, .03, plot.z - plot.depth/2 -.13], lift: plane.role === 'output' ? 24 : 15,
   }));
   const main = items.find(item => item.plane.role === 'output');
   if (!main) return labels;
@@ -159,9 +160,9 @@ function Plots({frame, items, onPick, onHover}: {
     for (const y of levels) scaleTicks.push([x-.07,y,z],[x+.07,y,z]);
   }
   return <>
-    <color attach="background" args={['#f8f7fc']} />
-    <ambientLight intensity={1.25}/>
-    <directionalLight position={[-3,7,6]} intensity={1.7}/>
+    <hemisphereLight args={['#f2f7ff','#bdc5db',1.65]}/>
+    <directionalLight position={[-3,7,6]} intensity={2.1}/>
+    <directionalLight position={[3,4,-4]} intensity={1.2} color="#bfdfff"/>
     <Wires points={scaleTicks} color="#918aa6"/>
     {items.map(({plane,plot,row,col,domain,highlights}) => <ReplayBars key={plane.key}
       values={plane.values} rows={plane.rows.length} cols={plane.cols.length} plot={plot} domain={domain}
@@ -178,6 +179,8 @@ const replayCamera = {position: initialCameraPosition, near: .05, far: 100};
 
 export function ReplayCanvas({traceId, frame, onPick, onFallback, onAvailableChange}: Props) {
   const [supported, setSupported] = useState(availableWebGL);
+  const [dragMode,setDragMode] = useState<DragMode>('orbit');
+  const gestures = useDragSurface();
   useEffect(() => { onAvailableChange?.(supported); }, [supported, onAvailableChange]);
   const [attempt,setAttempt] = useState(0), [reset,setReset] = useState(0);
   const [hover, setHover] = useState<{plane: ReplayPlane; index: number} | null>(null);
@@ -213,13 +216,15 @@ export function ReplayCanvas({traceId, frame, onPick, onFallback, onAvailableCha
   </div>;
   return <section className={styles.panel} aria-label="逐运算三维画布">
     <div className={styles.tools}>
-      <span><ScanLine size={15} aria-hidden="true"/>拖动旋转，滚轮缩放，点格查看原值</span>
+      <CameraGestures mode={dragMode} onMode={setDragMode} disabled={!supported}/>
+      <span><ScanLine size={15} aria-hidden="true"/>右键平移 · 滚轮缩放 · 点格看原值</span>
       <button type="button" disabled={!supported} onClick={() => setReset(n=>n+1)}><RotateCcw size={13}/>复位视角</button>
     </div>
-    <div ref={stage} className={styles.stage} data-visible-instances={supported ? count : 0} onPointerLeave={() => setHover(null)}>
+    <div ref={stage} className={styles.stage} data-drag-mode={dragMode} {...gestures}
+      data-visible-instances={supported ? count : 0} onPointerLeave={() => setHover(null)}>
       {supported ? <ReplayBoundary key={attempt} fallback={fallback} onFailure={lost}>
-        <Canvas orthographic camera={replayCamera} frameloop="demand" dpr={[1,1.5]} fallback={fallback}>
-          <ReplayOrbit traceId={traceId} reset={reset} onLost={lost}/>
+        <Canvas orthographic camera={replayCamera} frameloop="demand" dpr={[1.35,1.8]} fallback={fallback}>
+          <ReplayOrbit traceId={traceId} reset={reset} onLost={lost} dragMode={dragMode}/>
           <Plots frame={frame} items={items} onPick={onPick} onHover={hoverCell}/>
           <LabelProjector labels={labels} overlay={overlay}/>
           {output && <TickProjector ticks={ground} overlay={axisOverlay} center={[output.plot.x,0,output.plot.z]}/>}

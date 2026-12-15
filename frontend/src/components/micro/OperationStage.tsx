@@ -13,8 +13,8 @@ import { MatrixHeatmapGL } from '../webgl/MatrixHeatmapGL';
 import { ProvenancePanel } from './ProvenancePanel';
 import { scalarText as actualText } from './provenanceFormat';
 import { StepperChart } from './StepperChart';
-import { VectorLesson } from './VectorLesson';
-import { outputCursor, type VectorCursor } from './vectorSlice';
+import { slotLabel, VectorLesson } from './VectorLesson';
+import { axisIndex, axisLabel, coordinateKey, outputCursor, type VectorCursor } from './vectorSlice';
 import styles from './OperationStage.module.css';
 
 interface Position {
@@ -27,6 +27,20 @@ interface PaneSelection extends Position {
 const initialSelection: PaneSelection = { slot: 0, fixed: [], coord: null };
 const shapeText = (tensor: TensorRef) => `[${tensor.shape.join(' × ')}]`;
 const scalarText = (value: number | null) => value === null ? '—' : exactScalar(value);
+const attributeLabels: Record<string,string> = {
+  eps:'稳定常数 ε', device:'计算设备', in_features:'输入宽度', out_features:'输出宽度',
+  n_rep:'每组查询头数', divisor:'本步除数', rope_theta:'旋转频率基数', rope_scaling:'长序列缩放',
+  max_position_embeddings:'最大位置数', inv_freqs:'各对分量的频率', num_experts_per_tok:'每个位置选几位专家',
+  norm_topk_prob:'入选权重归一化', expert_idx:'专家编号', routed_tokens:'收到的词元位置（从 0 起）',
+  aux_loss:'辅助损失', temperature:'温度', do_sample:'随机抽取', repetition_penalty:'重复惩罚系数',
+  top_k:'候选数 K', top_p:'累计概率阈值 P', sampled_token_id:'选中编号',
+  sampled_token_text:'选中词元', sampled_prob:'最终候选概率', top_candidates:'高概率候选',
+};
+function attributeText(value:unknown) {
+  if (value===null) return '未设置';
+  if (typeof value==='boolean') return value?'开启':'关闭';
+  return typeof value==='string' ? value : JSON.stringify(value);
+}
 
 function PlaneData({ tensor, fixed, coord, grid, onCell }: {
   tensor: TensorRef; fixed: number[]; coord: number[] | null; grid: boolean; onCell: (coord: number[]) => void;
@@ -47,7 +61,8 @@ function PlaneData({ tensor, fixed, coord, grid, onCell }: {
   const rows = vector ? 1 : tensor.shape.at(-2)!;
   const selected: [number, number] | null = coord ? [vector ? 0 : coord.at(-2)!, coord.at(-1)!] : null;
   const onCellClick = (row: number, col: number) => onCell(vector ? [col] : [...fixed, row, col]);
-  const props = { data, rows, cols, selected, onCellClick };
+  const props = { data, rows, cols, selected, onCellClick,
+    originalCoord:(row:number,col:number)=>vector ? [col] : [...fixed,row,col] };
   return grid ? <VirtualTensorGrid {...props} /> : <MatrixHeatmapGL {...props} />;
 }
 
@@ -64,14 +79,15 @@ function TensorPlane({ tensor, position, onChange, heatOnly = false }: {
     jump('tensor');
   };
   return <>
-    <p className={styles.axes}><code>{shapeText(tensor)}</code> · {tensor.axis_names.join(' × ')}</p>
+    <p className={styles.axes} title={tensor.axis_names.join(' × ')}><code>{shapeText(tensor)}</code> · {tensor.axis_names.map(axisLabel).join(' × ')}</p>
     <div className="tools">
       {fixed.map((value, axis) => {
         const axisName = tensor.axis_names[axis];
-        const label = ['head', 'kv_head'].includes(axisName) ? '注意力头 (Head)' : `切片轴 ${axisName}`;
-        return <label key={axis}>{label} <input type="number" min={0} max={tensor.shape[axis] - 1}
-          value={value} onChange={event => {
-            const next = event.currentTarget.valueAsNumber;
+        const oneBased = ['head', 'kv_head', 'token', 'query_token', 'key_token'].includes(axisName);
+        const offset = oneBased ? 1 : 0;
+        return <label key={axis}>{axisLabel(axisName)} <input type="number" min={offset} max={tensor.shape[axis] - 1 + offset}
+          value={value+offset} onChange={event => {
+            const next = event.currentTarget.valueAsNumber-offset;
             if (Number.isInteger(next) && next >= 0 && next < tensor.shape[axis])
               onChange({ fixed: fixed.map((v, i) => axis === i ? next : v), coord: null });
           }} /></label>;
@@ -95,9 +111,9 @@ function SlotPanel({ output = false, slots, trace, selection, onChange, supports
   return <section className={`panel ${styles.pane}`}>
     <h3>{title} <small>{output ? 'Output' : 'Input'}</small></h3>
     {slot ? <>
-      <label>{output ? '输出槽' : '输入槽'} <select aria-label={`${title}槽`} value={selection.slot}
+      <label>{output ? '查看输出' : '查看输入'} <select aria-label={`${title}槽`} value={selection.slot}
         onChange={event => onChange({ ...initialSelection, slot: Number(event.target.value) })}>
-        {slots.map((binding, i) => <option key={binding.slot} value={i}>{binding.slot}</option>)}
+        {slots.map((binding, i) => <option key={binding.slot} value={i} title={binding.slot}>{slotLabel(binding.slot)}</option>)}
       </select></label>
       {output && <p className={styles.hint}>{supportsProvenance
         ? '点击任意输出单元格，展开该数值的精确标量算式拆解。' : '此算子未提供标量溯源，可点选单元格查看数值。'}</p>}
@@ -113,8 +129,7 @@ function OperatorCore({ trace, op }: { trace: TraceSummary; op: OpRecord }) {
   const inspect = useAppStore(state => state.inspectTensor);
   const jump = useAppStore(state => state.jumpToWorkbench);
   return <section className={`panel ${styles.core}`}>
-    <h3>公式与权重 <small>{op.op_type}</small></h3>
-    <KatexFormula latex={op.formula_latex} />
+    <h3 title={op.op_type}>权重与计算设置</h3>
     {op.params.length > 0 && <><h4>关联权重 (Parameters)</h4><div className="tools">
       {op.params.map(param => <div key={param.slot}>
         <p><code>{param.param_name}</code> {trace.tensors[param.tensor_id] && shapeText(trace.tensors[param.tensor_id])}</p>
@@ -124,12 +139,13 @@ function OperatorCore({ trace, op }: { trace: TraceSummary; op: OpRecord }) {
           <button onClick={() => selectParam(param.param_name)}>分析当前模型参数</button></div>
       </div>)}
     </div></>}
-    {Object.keys(op.attributes).length > 0 && <><h4>算子属性 (Attributes)</h4><dl className={styles.attributes}>
-      {Object.entries(op.attributes).map(([name, value]) => <div key={name}><dt>{name}</dt>
-        <dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>)}
+    {Object.keys(op.attributes).length > 0 && <><h4>本步设置与记录</h4><dl className={styles.attributes}>
+      {Object.entries(op.attributes).map(([name, value]) => <div key={name}><dt title={name}>{attributeLabels[name] ?? name}</dt>
+        <dd>{typeof value==='object' && value!==null ?
+          <details><summary>展开明细</summary><code>{attributeText(value)}</code></details> : attributeText(value)}</dd></div>)}
     </dl></>}
     <details onToggle={event => setShowSource(event.currentTarget.open)}>
-      <summary>参考源码 · 第 {op.source_ref.start_line}–{op.source_ref.end_line} 行</summary>
+      <summary>参考源码 · 第 {op.source_ref.start_line}{op.source_ref.end_line!==op.source_ref.start_line && '–'+op.source_ref.end_line} 行</summary>
       {showSource && <SourceCodeViewer {...op.source_ref} />}
     </details>
   </section>;
@@ -178,7 +194,8 @@ function DeltaLens({ trace, op, position, onChange, locate }: {
   const difference = delta.delta_tensor_id && trace.tensors[delta.delta_tensor_id];
   return <section className={`panel ${styles.delta}`}>
     <h3>前后变化透镜 <small>Delta Lens</small></h3>
-    {inputSlot && outputSlot && <p className={styles.axes}>输入槽 <code>{inputSlot.slot}</code> → 输出槽 <code>{outputSlot.slot}</code></p>}
+    {inputSlot && outputSlot && <p className={styles.axes}>比较「{slotLabel(inputSlot.slot)}」和「{slotLabel(outputSlot.slot)}」。
+      {delta.comparable?'按对应位置用输出减输入。':'两侧无法逐格比较，下面展示各自的形状和数值分布。'}</p>}
     {delta.comparable ? <>
       <dl className={styles.metrics}>{metrics.map(([label, field]) => <div key={field}>
         <dt>{label}</dt><dd>{scalarText(delta[field])}</dd></div>)}</dl>
@@ -276,6 +293,33 @@ export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPre
   const [output, setOutput] = useState({...initialSelection, slot: initialOutput});
   const [delta, setDelta] = useState<Position>(initialSelection);
   const [advanced, setAdvanced] = useState(false);
+  // All views of the same head use the same cursor. An input may have a
+  // different axis (e.g. a KV head), which keeps its own selection.
+  const linked = useMemo(()=>{
+    function position<T extends Position>(value:T, slot?:Slot):T {
+      if (!slot) return value;
+      const tensor=trace.tensors[slot.tensor_id];
+      if (!tensor || tensor.shape.length<=2) return value;
+      const fixed=tensor.axis_names.slice(0,-2).map((name,i)=>axisIndex(name,tensor.shape[i],op,slot.slot,cursor));
+      const coord=value.coord && fixed.every((n,i)=>n===value.coord![i]) ? value.coord : null;
+      return {...value, fixed, coord};
+    }
+    return {
+      input:position(input,op.inputs[input.slot]),
+      output:position(output,op.outputs[output.slot]),
+      delta:position(delta,op.delta.delta_tensor_id ? {slot:'delta',tensor_id:op.delta.delta_tensor_id} : undefined),
+    };
+  },[op,trace,cursor,input,output,delta]);
+  function changeSlice(next:Position,tensorId:string|undefined,slot:string) {
+    if (!tensorId) return;
+    next.fixed.forEach((value,i)=>{
+      const key=coordinateKey(trace.tensors[tensorId].axis_names[i],op,slot);
+      if (value!==(cursor[key]??0)) {
+        setOutput({...initialSelection,slot:output.slot});
+        onMove(key,value);
+      }
+    });
+  }
   useEffect(() => {
     if (initialCoord) setOutput({slot: initialOutput, fixed: initialCoord.slice(0, -2), coord: initialCoord});
   }, [initialCoord, initialOutput]);
@@ -283,6 +327,9 @@ export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPre
     if (next.slot !== output.slot) onOutputSlotChange?.(next.slot);
     const binding = op.outputs[next.slot];
     const ref = binding && trace.tensors[binding.tensor_id];
+    if (ref && !next.coord) {
+      next.fixed.forEach((value,i)=>onMove(coordinateKey(ref.axis_names[i],op,binding.slot),value));
+    }
     if (ref && next.coord) {
       const nextPosition = outputCursor(ref, op, binding.slot, next.coord);
       for (const [key, value] of Object.entries(nextPosition)) {
@@ -304,9 +351,7 @@ export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPre
   };
   return <div className={styles.stage} data-inspecting={!!output.coord || undefined}>
     <section className={styles.currentStep}>
-      <h3>{op.display_name}</h3><p>{op.op_type === 'attn.qk_matmul'
-        ? '打分矩阵的每一行对应一个提问的词元。沿这行往右看，分数越高，表示它的查询向量和该列词元的键向量越匹配。'
-        : op.zh_explain}</p>
+      <h3>{op.display_name}</h3><p>{op.zh_explain}</p>
       <VectorLesson trace={trace} op={op} cursor={cursor} fullPrecision={fullPrecision} onPrecision={onPrecision} onMove={(axis, value) => {
         if (cursor[axis] === value) return;
         setOutput({...initialSelection, slot: output.slot});
@@ -319,12 +364,19 @@ export function OperationStage({ trace, op, cursor, onMove, fullPrecision, onPre
       <CellProvenance key={JSON.stringify([output.slot, output.coord])} trace={trace} op={op} selection={output} />
     </ScalarDrawer>}
     <details className={styles.advanced} onToggle={event => setAdvanced(event.currentTarget.open)}>
-      <summary>查看公式、参数与完整张量</summary>
+      <summary>查看参数、源码与完整张量</summary>
       {advanced && <div className={styles.panes}>
         <OperatorCore trace={trace} op={op} />
-        <SlotPanel slots={op.inputs} selection={input} onChange={setInput} trace={trace} />
-        <SlotPanel output slots={op.outputs} selection={output} onChange={selectOutput} trace={trace} supportsProvenance={op.supports_provenance} />
-        <DeltaLens trace={trace} op={op} position={delta} onChange={setDelta} locate={locate} />
+        <SlotPanel slots={op.inputs} selection={linked.input} onChange={next=>{
+          const slot=op.inputs[next.slot];
+          changeSlice(next,slot.tensor_id,slot.slot);
+          setInput(next);
+        }} trace={trace} />
+        <SlotPanel output slots={op.outputs} selection={linked.output} onChange={selectOutput} trace={trace} supportsProvenance={op.supports_provenance} />
+        <DeltaLens trace={trace} op={op} position={linked.delta} onChange={next=>{
+          changeSlice(next,op.delta.delta_tensor_id??undefined,'delta');
+          setDelta(next);
+        }} locate={locate} />
       </div>}
     </details>
   </div>;

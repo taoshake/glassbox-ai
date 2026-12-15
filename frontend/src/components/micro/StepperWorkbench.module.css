@@ -8,28 +8,60 @@
 .heading, .views, .transport, .tapeControls, .progress, .opRow > span {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
 }
-.heading { justify-content: space-between; margin-bottom: 13px; }
-.browse, .browse button, .views button { display: inline-flex; align-items: center; gap: 6px; }
-.browse > button, .guideMenu > summary { font-size: 13px; color: var(--muted); background: var(--panel); padding: 5px 8px; border-radius: 8px; }
-.guideMenu { position: relative; }
-.guideMenu > summary { border: 1px solid var(--line); }
-.guideMenu > div { position: absolute; z-index: 4; top: calc(100% + 4px); right: 0; width: max-content; max-width: min(210px,75vw); flex-direction: column; align-items: stretch; box-shadow: var(--shadow); }
-.views { gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: #f1eff6; }
-.views button { font-size: 13px; padding: 6px 13px; color: var(--muted); border: 1px solid transparent; border-radius: 7px; background: transparent; }
-.views button[aria-pressed=true] { color: var(--accent); border-color: #e0dcec; background: #fff; box-shadow: 0 1px 4px #34265a0e; }
+.heading { justify-content: space-between; margin-bottom: 12px; }
+.workbench:has([data-math-open]) > .heading { display:none; }
+.browse, .browse button, .views button, .guideMenu summary { display: inline-flex; align-items: center; gap: 7px; }
+.browse > button, .guideMenu > summary {
+  font-size: 13px; color: #415879; padding: 7px 11px; background: white;
+  border: 1px solid var(--line); border-radius: 9px; height: 36px; box-shadow: var(--shadow-sm);
+}
+.browse svg { color: #43679f; }
+.guideMenu { position: relative; line-height: 1.5; }
+.guideMenu summary { list-style: none; }
+.guideMenu summary::-webkit-details-marker { display: none; }
+.guideMenu[open] > summary { color: var(--accent); background: var(--accent-soft); }
+.guideMenu > div {
+  position: absolute; z-index: 7; top: calc(100% + 5px); right: 0; width: max-content;
+  max-width: min(235px,70vw); flex-direction: column; align-items: stretch; box-shadow: 0 8px 22px #162e5e20;
+  padding: 6px; gap: 2px; background: white;
+}
+.guideMenu summary svg { flex: none; }
+.guideMenu > div button { border: none; padding: 8px 12px; }
+.guideMenu > div button:hover { background: var(--surface-soft); }
+.views { gap: 2px; padding: 3px; border: 1px solid #dae3f0; border-radius: 11px; background: #e6ecf5; }
+.views button { font-size: 14px; padding: 5px 14px; color: #465b78; border: 1px solid transparent; border-radius: 8px; background: transparent; }
+.views button[aria-pressed=true] { color: var(--accent); border-color: #dce4f1; font-weight: 620; background: #fff; box-shadow: 0 1px 4px #22498215; }
 .views .mobileNetwork { display: none; }
 @media (max-width: 640px) {
   .views .overviewTab { display: none; }
   .views .mobileNetwork { display: inline-flex; color: var(--accent); background: #fff; border-color: var(--line); }
 }
-.transport { padding: 12px 0; }
-.replayRoute { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+.transport { padding: 8px 12px; background: white; border-radius: 10px; border: 1px solid var(--line); }
+.replayRoute, .sequence, .sequence button { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.replayRoute { justify-content: space-between; gap: 6px 12px; }
+.sequence { flex: 1; min-width: min(100%, 560px); }
+.sequence button { background: transparent; border-color: transparent; color: var(--muted); }
+.sequence button span { font: 600 12px/18px var(--mono); width: 18px; border-radius: 5px; background: #e0e9f7; }
+.sequence button[aria-pressed=true] { background: white; color: var(--accent); border: 1px solid #acc8fb; }
+.sequence button[aria-pressed=true] span { background: var(--accent); color: white; }
+@media (max-width: 940px) {
+  .sequence { order: 3; flex-basis: 100%; gap: 3px; }
+  .sequence button { padding: 3px 5px; font-size: 12px; }
+}
 .transport button { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; }
 .transport label { color: var(--muted); font-size: 12px; }
 .progress { margin-right: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
 .progress span { color: var(--muted); }
-.layout, .stage { display: grid; gap: 12px; min-width: 0; }
+.formula { background: white; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; padding: 0 14px; }
+.formula summary { color: var(--accent); font-weight: 600; padding-block: 8px; }
+.formula summary span { color: var(--muted); font-size: 12px; font-weight: 450; margin-left: 6px; }
+.formula[open] { padding-bottom: 11px; }
+.formula[open] > div { display: flex; flex-wrap: wrap; gap: 4px 15px; align-items: center; }
+.formula[open] > div > div { min-width: 0; }
+.formula[open] > div > div:last-child { flex: 1 1 280px; }
+.layout, .stage { display: grid; gap: 9px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .stage[tabindex='-1']:focus { outline: none; }
+.stage { scroll-margin-top: 78px; }
 .tape { min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
 .tapeControls { padding: 10px; border-bottom: 1px solid var(--line); }
 .tapeControls small { margin-right: auto; }
@@ -44,9 +76,21 @@
   .progress { flex-basis: 100%; }
   .views button { padding: 4px 8px; }
 }
-@media (max-width: 480px) {
-  .heading { gap: 4px; margin-bottom: 8px; }
+@media (max-width: 620px) {
+  .heading { gap: 4px; margin-bottom: 9px; }
   .views, .browse { gap: 2px; }
-  .views button, .browse > button, .guideMenu > summary { min-height: 29px; padding: 3px 5px; font-size: 12px; }
-  .views svg, .browse > button svg { display: none; }
+  .views button, .browse > button, .guideMenu > summary { min-height: 30px; padding: 3px 6px; font-size: 12px; }
+  .views svg, .browse > button span, .guideMenu summary :is(span,svg:last-child) { display: none; }
+  .browse > button, .guideMenu > summary { width: 34px; height: 34px; justify-content: center; }
+  .stage { scroll-margin-top: 92px; }
+  .transport { padding: 7px; gap: 5px; }
+  .transport button, .transport label, .transport select { font-size: 12px; padding: 4px 6px; }
+  .transport label { padding: 0; margin-left: auto; }
+  .transport .progress { flex: 1 0 auto; font-size: 12px; }
+  .transport .progress span { display: none; }
+  .replayRoute > button { padding: 3px 6px; font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .views button { padding: 3px; }
+  .browse > button, .guideMenu > summary { width: 30px; }
 }

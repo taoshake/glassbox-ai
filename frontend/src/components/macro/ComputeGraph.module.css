@@ -1,6 +1,7 @@
 .panel {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   width: 100%;
   min-width: 0;
   height: 100%;
@@ -37,10 +38,10 @@
   height: clamp(360px, 54vh, 650px);
   isolation: isolate;
   overflow: hidden;
-  background: #f7f6fb;
+  background: #f5f8ff;
 }
 .stage :global(.react-flow) {
-  --xy-background-color: #f7f6fb;
+  --xy-background-color: #f5f8ff;
   --xy-controls-button-background-color: var(--panel);
   --xy-controls-button-border-color: var(--line);
   --xy-controls-button-color: var(--ink);
@@ -67,7 +68,7 @@
   box-shadow: 0 3px 12px #31285c16;
   font-variant-numeric: tabular-nums;
 }
-.card:hover { background: #faf9ff; color: var(--ink); }
+.card:hover { background: #f4f8ff; color: var(--ink); }
 .card[aria-pressed="true"] {
   border-color: var(--node-color);
   background: color-mix(in srgb, var(--node-color) 8%, white);
@@ -82,11 +83,15 @@
 .subtitle { color: var(--node-color); }
 .shape { margin-top: auto; font-size: 12px; }
 .metrics { margin-top: 4px; color: var(--muted); font-size: 11px; }
-.energy { display: block; width: 100%; height: 4px; margin-top: 6px; background: #e5e1ee; border-radius: 1px; overflow: hidden; }
+.energy { display: block; width: 100%; height: 4px; margin-top: 6px; background: #e2eafa; border-radius: 2px; overflow: hidden; }
 .energy > span { display: block; height: 100%; background: var(--node-color); }
-.stage .port { width: 6px; height: 6px; border: 1px solid #817897; background: #d9d4ea; }
+.stage .port { width: 6px; height: 6px; border: 1px solid #7283a6; background: #e0ebff; }
 .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 6px 12px; border-top: 1px solid var(--line); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
-.legend span::before { content: ''; display: inline-block; width: 15px; border-top: 2px solid #6756ba; }
-.legend span:nth-child(2)::before { border-color: #b24d62; }
+.legend span::before { content: ''; display: inline-block; width: 15px; border-top: 2px solid #1566d2; }
+.legend span:nth-child(2)::before { border-color: #7444d3; }
 .legend span:nth-child(3)::before { border-color: #9a651a; border-top-style: dashed; }
+@container (max-width: 725px) {
+  .stage :global(.react-flow__minimap) { transform-origin: right bottom; transform: scale(.55); margin: 6px; }
+  .stage :global(.react-flow__controls) { margin: 6px; }
+}

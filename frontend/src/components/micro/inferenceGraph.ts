@@ -24,7 +24,7 @@ const modules: Record<string, Caption> = {
   residual_2: { label: '前馈残差相加', detail: '加回前馈前的向量', icon: Plus, tone: 'amber' },
   final_norm: { label: '最终归一化', detail: '调整末层向量的尺度', icon: SlidersHorizontal },
   lm_head: { label: '词表投影', detail: '给词表中的每个词元打分', icon: Grid2X2, tone: 'violet' },
-  sampling: { label: '词元采样', detail: '从概率中选下一个词元', icon: Dices, tone: 'amber' },
+  sampling: { label: '词元采样', detail: '根据本次规则选出下一个词元', icon: Dices, tone: 'amber' },
 };
 
 const attentionGroups = [
@@ -131,7 +131,7 @@ const slotLabels: Record<string, string> = {
 
 const outputHints: Record<string, string> = {
   'rmsnorm.scale': '归一化缩放后的向量', 'attn.rope_q': '加入位置信息后的 Q', 'attn.rope_k': '加入位置信息后的 K',
-  'attn.gqa_repeat_k': '复制到与 Q 相同头数的 K', 'attn.gqa_repeat_v': '复制到与 Q 相同头数的 V',
+  'attn.gqa_repeat_k': '与查询头对齐的 K', 'attn.gqa_repeat_v': '与查询头对齐的 V',
   embed_lookup: '从词表取出的词元向量', 'attn.softmax_prob': '分给各位置的注意力权重',
 };
 
@@ -174,7 +174,7 @@ export function inferenceDiagram(tree: InferenceTree, group: InferenceGroup, wit
     };
     op.inputs.forEach((slot, i) => addInput(slot, 'in:' + i, slotLabels[slot.slot] ?? `输入 · ${slot.slot}`));
     op.params.forEach((slot, i) => addInput(slot, 'param:' + i, op.op_type === 'embed_lookup' ? '词嵌入表' : slotLabels[slot.slot] ?? slot.param_name, true));
-    nodes.push({id: 'compute', label: shortName(op.display_name), detail: op.op_type, icon: Calculator, tone: 'blue', expandable: false});
+    nodes.push({id: 'compute', label: shortName(op.display_name), detail: '查看公式和对应的向量', icon: Calculator, tone: 'blue', expandable: false});
     targets.set('compute', {kind: 'values', slot: 0});
     op.outputs.forEach((slot, i) => {
       const id = 'out:' + i;

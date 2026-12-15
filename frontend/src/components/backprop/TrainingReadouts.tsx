@@ -4,48 +4,59 @@ import { KatexFormula } from '../common/KatexFormula';
 import { exactScalar, formatScalar } from '../common/ScalarFormat';
 import { TensorPlaneViewer } from './TensorPlaneViewer';
 import { VectorValues } from './VectorValues';
+import { LossRule, ModuleRule } from './TrainingFormula';
 import { tokenLossRows } from './backwardTape';
 import type { LossView } from './trainingGraph';
 import styles from './Backward.module.css';
 
-export function LossOverview({ result, field }: { result: BackwardTraceSummary; field: LossView }) {
+export function LossOverview({ result, field, tokenIndex, onSelect }: {
+  result: BackwardTraceSummary; field: LossView; tokenIndex: number; onSelect: (position:number) => void;
+}) {
   const rows = tokenLossRows(result.tokens, result.per_token_loss);
+  const active = Math.min(tokenIndex,rows.length-1);
   const largestLoss = rows.reduce((largest, row) => Math.max(largest, row.nll_loss), 0);
   const metrics = [
     ['交叉熵损失', 'CE Loss', result.ce_loss],
     ['辅助损失', 'Aux Loss', result.aux_loss],
     ['总损失', 'Total Loss', result.total_loss],
   ] as const;
-  if (field === 'total' || field === 'aux') return <div className="panel">
-    <dl className={styles.metrics}>{(field === 'total' ? metrics : metrics.slice(1, 2)).map(([name, symbol, value]) =>
-      <div key={name}><dt>{name} <small>{symbol}</small></dt>
-        <dd title={exactScalar(value)}>{formatScalar(value)}</dd></div>)}</dl>
-    {field === 'total' && <p>本次训练的交叉熵来自 {rows.length} 个预测位置。</p>}
-  </div>;
+  const summary = field === 'total' || field === 'aux';
+  const losses = field === 'nll' || field === 'total';
   return <section className="panel">
+    {summary && <dl className={styles.metrics}>{(field === 'total' ? metrics : metrics.slice(1, 2)).map(([name, symbol, value]) =>
+      <div key={name}><dt>{name} <small>{symbol}</small></dt>
+        <dd title={exactScalar(value)}>{formatScalar(value)}</dd></div>)}</dl>}
+    {summary && <div className={styles.lossFormula}>
+      <KatexFormula latex={String.raw`L=L_{\rm CE}+L_{\rm aux}`}/>
+      <span>{result.aux_loss===0 ? '本步辅助损失为 0，总损失就是各位置交叉熵的平均值。' :
+        '总损失 L 把预测误差和专家路由的辅助损失相加。后者鼓励模型分散使用专家。'}</span>
+    </div>}
+    {losses && <LossRule result={result} position={active}/>}
+    {field!=='aux' && <><p className={styles.muted}>点任一行，沿着这个位置对照它要预测的下一个词元。</p>
     <div className={styles.tokenScroll}><table className={styles.tokenTable}>
-      <thead><tr><th>输入位置</th><th>前缀末词元</th><th>预测目标</th>{field === 'nll' && <><th>目标概率 p</th><th>负对数似然 −log(p)</th></>}</tr></thead>
+      <thead><tr><th>输入位置</th><th>读到的词元</th><th>下一个词元</th>{losses && <><th>目标概率 p</th><th>本位置损失 −ln p</th></>}</tr></thead>
       <tbody>{rows.map(({ position, contextToken, target_token, target_prob, nll_loss }) =>
-        <tr key={position}>
-          <td title={`张量索引 ${position}`}>第 {position + 1} 个</td><td title={contextToken?.token}>{contextToken?.display ?? '—'}</td>
+        <tr key={position} data-current={position===active} onClick={()=>onSelect(position)}>
+          <td title={`张量索引 ${position}`}><button aria-pressed={position===active} onClick={event=>{event.stopPropagation();onSelect(position);}}>第 {position + 1} 个</button></td><td title={contextToken?.token}>{contextToken?.display ?? '—'}</td>
           <td title={target_token.token}>{target_token.display} <small>#{target_token.id}</small></td>
-          {field === 'nll' && <><td title={exactScalar(target_prob)}>{formatScalar(target_prob)}</td>
+          {losses && <><td title={exactScalar(target_prob)}>{target_prob.toLocaleString('zh-CN',{style:'percent',maximumSignificantDigits:5})}</td>
           <td title={exactScalar(nll_loss)}><div className={styles.lossCell}>
             <span className={styles.barTrack} aria-hidden="true"><span style={{
               width: (largestLoss > 0 ? nll_loss / largestLoss * 100 : 0) + '%',
             }} /></span><span>{formatScalar(nll_loss)}</span>
           </div></td></>}
         </tr>)}</tbody>
-    </table></div>
+    </table></div></>}
   </section>;
 }
 
-export function TapeOperation({ op, result, showUpdate, tokenIndex, setTokenIndex, direction, startSide }: {
+export function TapeOperation({ op, result, showUpdate, tokenIndex, setTokenIndex, direction, startSide, initialParameter }: {
   op: BackwardOpRecord; result: BackwardTraceSummary; showUpdate: (name: string) => void;
   tokenIndex: number; setTokenIndex: (index: number) => void;
   direction: 'forward' | 'backward'; startSide?: 'input' | 'output';
+  initialParameter?: string;
 }) {
-  const [paramId, setParamId] = useState<string | null>(null);
+  const [paramId, setParamId] = useState(()=>op.param_grads.find(p=>p.param_name===initialParameter)?.grad_tensor_id ?? op.param_grads[0]?.grad_tensor_id);
   const selectedParam = op.param_grads.find(param => param.grad_tensor_id === paramId);
   const [side, setSide] = useState<'input' | 'output'>(startSide ?? (op.block === 'loss' ? 'input' : 'output'));
   const columns = useMemo(() => {
@@ -59,6 +70,7 @@ export function TapeOperation({ op, result, showUpdate, tokenIndex, setTokenInde
   const [advanced, setAdvanced] = useState(false);
   return <section className={styles.stack} aria-label="模块数值详情">
     <section className="panel">
+      <ModuleRule op={op} backward={direction==='backward'} />
       {direction === 'backward' && <p className={styles.muted}>前向数值是计算时经过这里的值。梯度表示损失对这个数值的敏感程度。</p>}
       {!startSide && <div className={styles.stages} role="group" aria-label="观察算子一端">
         <button aria-pressed={side === 'output'} onClick={() => setSide('output')}>看输出端</button>
@@ -80,13 +92,9 @@ export function TapeOperation({ op, result, showUpdate, tokenIndex, setTokenInde
       </div>}
     </section>
     {direction === 'backward' && <details className={styles.disclosure} onToggle={event => setAdvanced(event.currentTarget.open)}>
-      <summary>查看反传公式、梯度热力图与原始参数梯度</summary>
+      <summary>查看梯度热力图与裁剪前的参数梯度</summary>
       {advanced && <div className={styles.stack}>
-        <small>{op.op_id} · {op.zh_explain}</small>
-        <KatexFormula latex={String.raw`\nabla_x L = J_f(x)^\top\,\nabla_y L`} />
-        {op.block === 'loss' && <div className={styles.lossFormula}>
-          <span>交叉熵对预测分数的梯度</span><KatexFormula latex={op.formula_latex} />
-        </div>}
+        <small title={op.op_id}>{op.zh_explain}</small>
         <div className={styles.gradients}>
           <TensorPlaneViewer tensor={result.tensors[op.grad_output_tensor_id]} title="输出端收到的梯度 ∂L/∂y" />
           {op.grad_input_tensor_id

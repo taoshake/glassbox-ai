@@ -1,3 +1,77 @@
+.atlas { flex: 1; min-width: 0; }
+.catalogToggle { display: none; }
+.catalog {
+  display: grid;
+  grid-template-columns: clamp(220px,19%,270px) minmax(0,1fr);
+  gap: 14px;
+  align-items: start;
+}
+.catalog > :global(.tree.panel) {
+  position: sticky;
+  top: 78px;
+  align-self: start;
+  max-height: calc(100dvh - 94px);
+  scrollbar-width: thin;
+  padding: 16px 12px 12px;
+}
+@media (min-width:1200px) {
+  .catalog > :global(.tree.panel) { top:18px; max-height:calc(100dvh - 36px); }
+}
+.catalog > :global(.tree) :is(h2,h3) { font-size: 16px; margin: 0 0 8px; }
+.catalog > :global(.tree) details :is(h3,h4) { font-size: 12px; font-weight: 550; margin: 10px 7px 4px; }
+.catalog > :global(.tree) summary { font-size: 13px; padding-block: 9px; font-weight: 560; }
+.catalog > :global(.tree) input { font-size: 13px; min-height: 35px; }
+.catalog > :global(.tree) :global(.tree-item) { padding: 7px 9px; border-radius: 8px; }
+.catalog > :global(.tree) :global(.tree-item.active) {
+  color: var(--accent);
+  border-color: transparent;
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 600;
+}
+.catalog > :global(.tree) :global(.tree-item) small {
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.catalog :global(.inspect-right) { min-width: 0; }
+.catalog :global(.inspect-right) > section { padding: 14px; overflow-wrap: anywhere; }
+.catalog :global(.inspect-right) dl div, .catalog :global(.extreme) { padding: 5px 1px; }
+.catalog :global(.inspect-right) h4 { font-size: 13px; }
+.catalog :global(.grid-scroll) { max-height: 310px; height: auto; min-height: 74px; padding-bottom: 1px; }
+.catalog :global(.inspect-right) p:last-child { margin-bottom: 0; }
+.cellInfo { background: linear-gradient(135deg, #e9f0ff, white); }
+.cellInfo :global(.reading) { margin: 4px 0 8px; font-size: 16px; }
+.tensorControls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.tensorControls select { min-width: 0; }
+.tensorInfo {
+  display: flex;
+  align-items: center;
+  gap: 7px 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 3px 0 5px;
+}
+.tensorInfo h2 { margin: 0; font-size: 17px; }
+.tensorInfo :is(small,p) { margin: 0; font-size: 12px; color: var(--muted); }
+.compare { min-width: 0; font-size: 12px; }
+.compare summary { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+.compare[open] { flex-basis: 100%; }
+.compare select { flex: 1; min-width: min(215px,100%); max-width: 100%; }
+.compare > div { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding-top: 6px; }
+.compare span { overflow-wrap: anywhere; }
+.modeButtons {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 9px;
+  gap: 2px;
+  background: #e9eef7;
+}
+.modeButtons button { font-size: 12px; padding: 4px 9px; flex: 1 0 auto; color: var(--muted); background: transparent; border: 0; border-radius: 6px; }
+.modeButtons button[aria-pressed=true] { color: var(--accent); background: white; box-shadow: 0 1px 4px #1222421c; font-weight: 650; }
+.tree .modeButtons { display: flex; }
 .workspace {
   align-self: start;
   min-width: 0;
@@ -15,17 +89,20 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin: 15px 0;
-  padding-bottom: 10px;
+  margin: 0 0 10px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
 }
-.tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; }
-.paramTitle { margin: 14px 0; }
-.paramTitle h2 { margin: 0; font-family: Consolas, monospace; }
+.tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 13px; border-color: transparent; background: transparent; color: var(--muted); }
+.tabs button[aria-pressed=true] { color: var(--accent); background: var(--panel); border-color: var(--line); box-shadow: var(--shadow-sm); font-weight: 650; }
+.paramTitle { margin: 12px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.paramTitle h2 { margin: 0; font: 650 17px/1.4 var(--mono); }
+.paramTitle small { overflow-wrap: anywhere; }
 .inspector { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 27%); gap: 12px; align-items: start; }
 .stack, .usage { display: grid; gap: 10px; min-width: 0; }
 .usage { gap: 4px; }
-.usage button { display: flex; align-items: center; text-align: left; justify-content: space-between; }
+.usage button { display: flex; align-items: center; text-align: left; justify-content: space-between; font-size: 12px; padding: 7px 9px; }
+.usage small { display: inline-block; white-space: nowrap; }
 .usage code { display: block; font-size: 11px; color: var(--muted); }
 .usage svg { flex: none; }
 .selection strong { color: var(--accent); margin-left: 6px; font-family: Consolas, monospace; }
@@ -35,9 +112,9 @@
   bottom: 12px;
   z-index: 5;
   box-shadow: 0 4px 20px #30276626;
-  border-color: #bcb2e8;
+  border-color: #adc6ed;
 }
-.sectionHeading { margin-bottom: 6px; }
+.sectionHeading { font-size: 12px; }
 .tree h2 { font-size: 16px; }
 .tree h3 { font-size: 12px; margin: 8px 0 4px; color: var(--accent); }
 .tree details { border-bottom: 1px solid var(--line); padding: 3px 0; }
@@ -50,4 +127,32 @@
 .search input { padding-left: 27px; }
 @media (max-width: 1050px) {
   .inspector { grid-template-columns: 1fr; }
+}
+@media (max-width: 780px) {
+  .catalog { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .catalogToggle {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    min-height: 37px;
+    color: var(--accent);
+    font-size: 13px;
+  }
+  .catalogToggle[aria-expanded=false] + :global(.tree) { display: none; }
+  .catalog > :global(.tree.panel) { position: static; max-height: min(360px,46dvh); padding: 11px; }
+  .catalog > :global(.tree) > :is(h2,h3) { display: none; }
+  .catalog > :global(.tree) :is(h2,h3) { margin: 0; font-size: 14px; }
+  .catalog > :global(.tree) .modeButtons { display: inline-flex; margin-top: 5px; }
+  .catalog > :global(.tree) :global(.tree-item) { padding: 5px 8px; }
+  .catalog > :global(.tree) summary { padding: 6px 0; }
+  .catalog :global(.inspect-right) { display: grid; grid-template-columns: 1fr; }
+  .tabs { gap: 3px; padding-bottom: 5px; }
+  .tabs button { font-size: 12px; padding: 6px; }
+  .tabs svg { display: none; }
+  .tensorInfo h2 { font-size: 15px; }
+  .selection { padding: 10px; bottom: 7px; gap: 5px; }
+  .selection h3 { display: inline; font-size: 12px; margin-right: 8px; }
+  .selection strong { font-size: 12px; overflow-wrap: anywhere; }
+  .selection button { width: 100%; }
 }

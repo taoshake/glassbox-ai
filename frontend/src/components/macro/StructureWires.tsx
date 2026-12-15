@@ -66,9 +66,9 @@ export function StructureWires({wires, onPick, selectedId = null, dark = false, 
         if ((wire.muted || residual) && i > 2 && i < points.length - 3 && i % 3 === 0) continue;
         pipes.push({a: points[i - 1], b: points[i], wireIndex});
       }
-      const t = residual ? .54 : .62;
+      const t = residual ? .54 : .58;
       const middle = curve.getPoint(t), tangent = curve.getTangent(t);
-      arrows.push({a: middle.clone().addScaledVector(tangent, -.105), b: middle.clone().addScaledVector(tangent, .105), wireIndex});
+      arrows.push({a: middle.clone().addScaledVector(tangent, -.117), b: middle.clone().addScaledVector(tangent, .117), wireIndex});
       if (residual || outerRail(wire)) {
         const landing = curve.getPoint(1), incoming = curve.getTangent(1);
         arrows.push({a: landing.clone().addScaledVector(incoming, -.43),
@@ -87,10 +87,12 @@ export function StructureWires({wires, onPick, selectedId = null, dark = false, 
       if (!mesh) continue;
       segments.forEach(({a, b, wireIndex}, i) => {
         const style = styles[wireIndex];
-        const radius = arrow ? style.radius * 1.65 + .033 : style.radius;
+        const radius = arrow ? style.radius * 2.32 + .025 : style.radius;
         direction.subVectors(b, a);
         object.position.addVectors(a, b).multiplyScalar(.5);
-        object.scale.set(radius, direction.length(), radius);
+        // A slight overlap closes the outside edge of each curved elbow.
+        const length = direction.length() + (arrow ? 0 : radius*.38);
+        object.scale.set(radius, length, radius);
         object.quaternion.setFromUnitVectors(segmentUp, direction.normalize());
         object.updateMatrix();
         mesh.setMatrixAt(i, object.matrix);
@@ -110,10 +112,10 @@ export function StructureWires({wires, onPick, selectedId = null, dark = false, 
   }
   return <>
     <instancedMesh ref={tubes} args={[undefined, undefined, geometry.pipes.length]} onClick={e => pick(e, geometry.pipes)}>
-      <cylinderGeometry args={[1,1,1,6]}/><meshBasicMaterial toneMapped={false}/>
+      <cylinderGeometry args={[1,1,1,10,1,true]}/><meshStandardMaterial metalness={.07} roughness={.53}/>
     </instancedMesh>
     <instancedMesh ref={tips} args={[undefined, undefined, geometry.arrows.length]} onClick={e => pick(e, geometry.arrows)}>
-      <coneGeometry args={[1,1,8]}/><meshBasicMaterial toneMapped={false}/>
+      <coneGeometry args={[1,1,12]}/><meshStandardMaterial metalness={.08} roughness={.47}/>
     </instancedMesh>
     {cues.length > 0 && <DirectionMarkers curves={geometry.curves} cues={cues} dark={dark}/>}
   </>;

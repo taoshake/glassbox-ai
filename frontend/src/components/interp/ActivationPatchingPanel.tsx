@@ -1,10 +1,12 @@
+import { ExperimentPlan } from './ExperimentPlan';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { extendedApi } from '../../api/extended';
+import { KatexFormula } from '../common/KatexFormula';
 import { useAppStore } from '../../store/useAppStore';
 import type { ActivationPatchingResult } from '../../types/extended';
 import { EffectLegend, EffectMatrix } from './EffectMatrix';
 import { signedBars } from './causal';
-import { formatNumber, InterpChart, styles, useExperiment, type PanelProps } from './shared';
+import { ChangedSettings, formatNumber, InterpChart, styles, useExperiment, type PanelProps } from './shared';
 
 function PatchingResult({ result }: { result: ActivationPatchingResult }) {
   const mlpChart = useMemo(() => signedBars(result.mlp_effects.map((value, index) => ({
@@ -13,8 +15,8 @@ function PatchingResult({ result }: { result: ActivationPatchingResult }) {
   const tokenColumns = result.clean_tokens.map((token, index) => {
     const other = result.corrupted_tokens[index];
     return other && other.id !== token.id
-      ? `${index} · ${token.display} → ${other.display}`
-      : `${index} · ${token.display}`;
+      ? `${index+1} · ${token.display} → ${other.display}`
+      : `${index+1} · ${token.display}`;
   });
 
   return <>
@@ -31,12 +33,19 @@ function PatchingResult({ result }: { result: ActivationPatchingResult }) {
           <strong title={String(result.baseline_corrupted_score)}>{formatNumber(result.baseline_corrupted_score)}</strong>
         </div>
         <div className={styles.metric}><small>目标词元</small><strong>{result.target_token.display}</strong><small>ID {result.target_token.id}</small></div>
-        <div className={styles.metric}><small>干扰词元</small><strong>{result.contrast_token?.display ?? '未提供解码文本'}</strong><small>ID {result.contrast_token_id}</small></div>
+        {result.metric==='logit_diff' && <div className={styles.metric}><small>干扰词元</small><strong>{result.contrast_token?.display ?? '未提供解码文本'}</strong><small>ID {result.contrast_token_id}</small></div>}
       </div>
+      <details className={styles.formulas}>
+        <summary>怎样读修补前后的差值？</summary>
+        <KatexFormula latex={result.metric==='logit_diff'
+          ? String.raw`S=z_t-z_c,\quad \Delta S=S_{\rm patched}-S_{\rm corrupted}`
+          : String.raw`S=z_t,\quad \Delta S=S_{\rm patched}-S_{\rm corrupted}`}/>
+        <p>目标 t 是原句末位置的首选。{result.metric==='logit_diff' && '干扰词 c 是对照句里除目标外分数最高的候选。'}用原句的一处中间结果替换对照句里的对应部分，重新预测。正值表示所选得分增加，负值表示得分下降。</p>
+      </details>
     </section>
     <section className={styles.section}>
       <div className={styles.sectionHead}><h3>注意力头因果影响</h3><EffectLegend /></div>
-      <p>用原始输入的激活修补对照输入。每个数值等于该次修补得分减去对照基线得分。</p>
+      <p>每个格子替换一个注意力头在所有位置的输出，显示修补后的得分减去对照得分。</p>
       <EffectMatrix rows={result.head_effects} label="逐层替换单个注意力头后得分的变化" />
     </section>
     <section className={styles.section}>
@@ -55,7 +64,7 @@ export function ActivationPatchingPanel({ modelId, promptText, addBos }: PanelPr
   const [clean, setClean] = useState(promptText);
   const [corrupted, setCorrupted] = useState('我爱音乐');
   const [metric, setMetric] = useState<ActivationPatchingResult['metric']>('logit_diff');
-  const { result, busy, error, run } = useExperiment<ActivationPatchingResult>();
+  const { result, busy, error, run, changed } = useExperiment<ActivationPatchingResult>([clean,corrupted,metric]);
   const device = useAppStore(state => state.models.find(model => model.model_id === modelId)?.device);
   const deviceName = device?.startsWith('cuda') ? ' GPU ' : device?.startsWith('cpu') ? ' CPU ' : '';
   const hintId = useId();
@@ -86,7 +95,9 @@ export function ActivationPatchingPanel({ modelId, promptText, addBos }: PanelPr
         {`运行${deviceName}因果修补`}
       </button>
     </form>
-    <p id={hintId} className={result || busy || error ? styles.toolbar : styles.empty}>两段提示词的词元数须相同，以便逐位置替换激活。</p>
+    {result||busy||error||changed ? <p id={hintId} className={styles.toolbar}>两句话分词后的长度需要相同。</p>
+      : <ExperimentPlan kind="patch" id={hintId}/>}
+    {!busy && changed && <ChangedSettings/>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {busy && <p role="status">正在逐层修补注意力头、前馈层和各词元的残差流…</p>}
     {result && <PatchingResult result={result} />}

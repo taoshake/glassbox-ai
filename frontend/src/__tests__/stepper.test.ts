@@ -309,6 +309,35 @@ const cases: { result: ProvenanceResult; title: string; location: string }[] = [
 ];
 
 describe('标量显微镜', () => {
+  it('归一化给负数加括号，取倒数时标出当前输出', () => {
+    const baseResult = cases[1].result;
+    if (baseResult.kind !== 'rmsnorm') throw new Error('需要归一化样例');
+    const result = { ...baseResult, x_val: -2, x_norm: -1, y_val: -4, formula_substituted: '-2²' };
+    const square = renderToStaticMarkup(createElement(ProvenancePanel, { result, op: { ...ops[1], op_type: 'rmsnorm.pow2' } }));
+    expect(square).toContain('(-2)²');
+    expect(square).not.toContain('-2²');
+    expect(square).toContain('分量平方<small> · 当前输出');
+    const inverse = renderToStaticMarkup(createElement(ProvenancePanel, {
+      result: { ...result, output_value: 0.5, reconstructed_sum: 0.5, formula_substituted: '1 / √(4 + 0)' },
+      op: { ...ops[1], op_type: 'rmsnorm.rsqrt' },
+    }));
+    expect(inverse).toContain('加上小量，再开方取倒数<small> · 当前输出');
+    expect(inverse).toContain('1 / √(4 + 0) ≈ 0.5');
+    expect(inverse.match(/aria-current="step"/g)).toHaveLength(1);
+  });
+  it('注意力加权求和按词元解释贡献，概率表区分位置和词元编号', () => {
+    const pv = renderToStaticMarkup(createElement(ProvenancePanel, {
+      result: { ...cases[0].result, output_coord: [0, 1, 0] }, op: { ...ops[3], op_type: 'attn.pv_matmul' },
+    }));
+    expect(pv).toContain('先看第 1 个词元的贡献');
+    expect(pv).toContain('第 1 个分量（编号 0）');
+    const probability = (op_type: string) => renderToStaticMarkup(createElement(ProvenancePanel, {
+      result: cases[3].result, op: { ...ops[3], op_type },
+    }));
+    expect(probability('attn.softmax_prob')).toContain('<th>词元位置</th>');
+    expect(probability('moe.router_softmax')).toContain('<th>专家编号</th>');
+    expect(probability('sampling.final_probs')).toContain('<th>词元编号</th>');
+  });
   it.each(cases)('$title 保留后端代入算式、定位信息与误差，并渲染对应视图', ({result, title, location}) => {
     const summary = formatProvenance(result);
     expect(summary.title).toContain(title);

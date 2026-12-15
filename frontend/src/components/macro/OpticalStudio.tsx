@@ -1,32 +1,36 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
-import { CanvasTexture, DirectionalLight, EquirectangularReflectionMapping, Object3D, PMREMGenerator, SRGBColorSpace } from 'three';
+import {
+  CanvasTexture, DataTexture, DataUtils, DirectionalLight, EquirectangularReflectionMapping,
+  HalfFloatType, Object3D, PMREMGenerator, RGBAFormat, SRGBColorSpace,
+} from 'three';
 import { Plate } from './StructureParts';
 import type { StructureSpace } from './structureSpace';
 
-// A small, original studio panorama supplies reflections in the curved glass
-// and machined edges. It is generated locally, including in the desktop app.
+// A local HDR light rig. Bright strip panels alternate with black flags,
+// so a convex lens, a planar window and a machined rim reflect different shapes.
 function studioTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
-  const room = g.createLinearGradient(0,0,0,128);
-  room.addColorStop(0,'#e4edff');
-  room.addColorStop(.38,'#9ca2b6');
-  room.addColorStop(.56,'#353b50');
-  room.addColorStop(1,'#b6afa3');
-  g.fillStyle = room;
-  g.fillRect(0,0,256,128);
-  g.fillStyle = '#fff5de';
-  g.fillRect(28,19,40,43);
-  g.fillStyle = '#f4fbff';
-  g.fillRect(147,29,12,45);
-  g.fillRect(163,29,5,45);
-  const texture = new CanvasTexture(canvas);
+  const width = 512, height = 256;
+  const pixels = new Uint16Array(width * height * 4);
+  function panel(left:number, bottom:number, w:number, h:number, r:number, g:number, b:number) {
+    const channels = [r,g,b,1].map(DataUtils.toHalfFloat);
+    for (let y=bottom; y<bottom+h; y++) {
+      for (let x=left; x<left+w; x++) pixels.set(channels,4*(y*width+x));
+    }
+  }
+  panel(0,0,width,height,.024,.036,.070);
+  panel(0,0,width,99,.18,.20,.25);
+  panel(0,200,width,56,.26,.34,.52);
+  panel(40,124,72,67,3.2,3.9,5.2);
+  panel(118,124,6,67,5,6.1,8);
+  panel(193,114,22,82,2.5,3.8,6);
+  panel(254,179,137,23,2.1,2.3,2.65);
+  panel(311,100,8,59,6.5,7.8,10);
+  panel(408,127,59,75,7.5,7.1,6.5);
+  panel(474,127,5,75,9.6,9.1,8.6);
+  const texture = new DataTexture(pixels,width,height,RGBAFormat,HalfFloatType);
   texture.mapping = EquirectangularReflectionMapping;
-  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
   return texture;
 }
 
@@ -34,7 +38,6 @@ function StudioReflections({night}: {night:boolean}) {
   const {gl,scene,invalidate} = useThree();
   useLayoutEffect(() => {
     const texture = studioTexture();
-    if (!texture) return;
     const generator = new PMREMGenerator(gl);
     const target = generator.fromEquirectangular(texture);
     const previousMap = scene.environment;
@@ -46,7 +49,7 @@ function StudioReflections({night}: {night:boolean}) {
   },[gl,scene,invalidate]);
   useLayoutEffect(() => {
     const previousIntensity = scene.environmentIntensity;
-    scene.environmentIntensity = night ? .69 : .88;
+    scene.environmentIntensity = night ? .54 : .49;
     invalidate();
     return () => { scene.environmentIntensity = previousIntensity; };
   },[scene,night,invalidate]);
@@ -56,21 +59,24 @@ function StudioReflections({night}: {night:boolean}) {
 function ContactShadow({width,depth,night}: {width:number; depth:number; night:boolean}) {
   const shadow = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = 256; canvas.height = 96;
+    canvas.width = 512; canvas.height = 192;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.filter = 'blur(8px)';
-    ctx.fillStyle = '#1a182b';
-    ctx.fillRect(12,15,232,66);
+    ctx.filter = 'blur(13px)';
+    ctx.fillStyle = '#233253';
+    ctx.fillRect(34,38,444,116);
+    ctx.filter = 'blur(6px)';
+    ctx.fillStyle = '#111e3a';
+    ctx.fillRect(49,44,414,101);
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
     return texture;
   },[]);
   useLayoutEffect(() => () => { shadow?.dispose(); },[shadow]);
   if (!shadow) return null;
-  return <mesh position={[0,-.35,.15]} rotation={[-Math.PI/2,0,0]} raycast={() => null}>
-    <planeGeometry args={[width*1.10+1,depth*1.54]}/>
-    <meshBasicMaterial map={shadow} transparent opacity={night ? .77 : .32} depthWrite={false} toneMapped={false}/>
+  return <mesh position={[0,-.35,.08]} rotation={[-Math.PI/2,0,0]} raycast={() => null}>
+    <planeGeometry args={[width*1.17+.75,depth*1.84]}/>
+    <meshBasicMaterial map={shadow} transparent opacity={night ? .69 : .29} depthWrite={false} toneMapped={false}/>
   </mesh>;
 }
 
@@ -93,7 +99,7 @@ function KeyLight({space,night}: {space:StructureSpace; night:boolean}) {
   return <>
     <primitive object={target}/>
     <directionalLight ref={light} target={target} castShadow position={[center-distance*.54,distance*.94,distance*.62]}
-      color="#fff1dc" intensity={night ? 2.55 : 2.30} shadow-mapSize={[1024,1024]}
+      color="#fff6e9" intensity={night ? 2.32 : 2.28} shadow-mapSize={[1024,1024]}
       shadow-camera-left={-span} shadow-camera-right={span} shadow-camera-top={span*.80}
       shadow-camera-bottom={-span*.80} shadow-camera-near={.1} shadow-camera-far={distance*3}
       shadow-normalBias={.018} shadow-bias={-.00025} shadow-autoUpdate={false}/>
@@ -103,16 +109,22 @@ function KeyLight({space,night}: {space:StructureSpace; night:boolean}) {
 export function OpticalStudio({space,night}: {space:StructureSpace; night:boolean}) {
   return <>
     <StudioReflections night={night}/>
-    <ambientLight intensity={night ? .24 : .32}/>
-    <hemisphereLight args={[night ? '#d3dfff' : '#f4f7ff',night ? '#594b65' : '#a19696',night ? .78 : .90]}/>
+    <hemisphereLight args={[night ? '#adc6fa' : '#e0edff','#5d6688',night ? .37 : .47]}/>
     <KeyLight space={space} night={night}/>
-    <directionalLight position={[3,3,-5]} intensity={night ? 2.8 : 1.68} color="#b5d6ff"/>
+    <directionalLight position={[3,2,-5]} intensity={night ? 2.62 : 1.36} color="#9dcaff"/>
     <ContactShadow width={space.width} depth={space.depth} night={night}/>
-    <Plate w={space.width+.42} d={space.depth} h={.16} at={[0,-.22,0]} color={night ? '#444960' : '#716c80'} rim/>
-    <Plate w={space.width+.32} d={space.depth-.08} h={.09} at={[0,-.085,0]} color={night ? '#657084' : '#e4decd'}/>
-    {[-1,1].map(side => <mesh key={side} position={[0,-.005,side*(space.depth/2-.16)]}>
-      <boxGeometry args={[space.width-.08,.035,.046]}/>
-      <meshStandardMaterial color={night ? '#9eacc9' : '#b29d7a'} metalness={.58} roughness={.30}/>
-    </mesh>)}
+    <Plate w={space.width+.28} d={space.depth-.12} h={.16} at={[0,-.25,0]} color="#192e55"/>
+    <Plate w={space.width+.45} d={space.depth} h={.08} at={[0,-.147,0]} color={night ? '#748fc3' : '#7c98bd'}/>
+    <Plate w={space.width+.39} d={space.depth-.065} h={.085} at={[0,-.067,0]} color={night ? '#273650' : '#bdcde0'}/>
+    {[-1,1].map(side => <group key={side} position={[0,.019,side*(space.depth/2-.17)]}>
+      <mesh>
+        <boxGeometry args={[space.width-.12,.019,.083]}/>
+        <meshStandardMaterial color={night ? '#0d1b32' : '#6882a5'} metalness={.64} roughness={.18}/>
+      </mesh>
+      <mesh position={[0,.012,0]}>
+        <boxGeometry args={[space.width-.20,.01,.024]}/>
+        <meshBasicMaterial color={night ? '#71b8ff' : '#e1f5ff'} toneMapped={false}/>
+      </mesh>
+    </group>)}
   </>;
 }

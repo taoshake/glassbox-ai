@@ -9,7 +9,7 @@ export function LookupMicroscope({ result, op }: { result: LookupResult; op: OpR
   const weight = op.params.find(param => param.slot === 'weight') ?? op.params[0];
   return <>
     <dl className={styles.metrics}>
-      <div><dt>位置 / 词元</dt><dd>{result.token_idx} · {result.token_text}</dd></div>
+      <div><dt>句中位置</dt><dd>第 {result.token_idx + 1} 个词元「{result.token_text}」</dd></div>
       <div><dt>词元编号 (Token ID)</dt><dd>{result.token_id}</dd></div>
       <div><dt>权重行 / 维度</dt><dd>[{result.weight_row_index}, {result.dim_idx}]</dd></div>
       <div className={styles.exactMetric}><dt>精确嵌入值</dt><dd>{fieldText(result, 'output_value')}</dd></div>

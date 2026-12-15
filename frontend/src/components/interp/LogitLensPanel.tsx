@@ -1,9 +1,11 @@
+import { ExperimentPlan } from './ExperimentPlan';
 import { useMemo, useState, type FormEvent } from 'react';
+import { KatexFormula } from '../common/KatexFormula';
 import type { EChartsOption } from 'echarts';
 import { extendedApi } from '../../api/extended';
 import type { LogitLensCell, LogitLensResult } from '../../types/extended';
 import { logitIntensity, logitRange, type LogitMetric } from './logit';
-import { InterpChart, formatNumber, formatPercent, styles, useExperiment, type PanelProps } from './shared';
+import { ChangedSettings, InterpChart, formatNumber, formatPercent, styles, useExperiment, type PanelProps } from './shared';
 
 function stageLabel(stage: string) {
   if (stage === 'embedding') return '词嵌入';
@@ -78,7 +80,7 @@ function CellDetail({ result, stage, position, onClose }: {
   return (
     <aside className={styles.detail} aria-label="所选单元格详情">
       <div className={styles.sectionHead}>
-        <h3>词元 #{position} · {token.display}</h3>
+        <h3>第 {position + 1} 个词元 · {token.display}</h3>
         <button type="button" onClick={onClose}>关闭详情</button>
       </div>
       <span title={result.stages[stage]}>{stageLabel(result.stages[stage])}</span>
@@ -88,7 +90,7 @@ function CellDetail({ result, stage, position, onClose }: {
       </div>
       <h4>跨阶段分布熵与目标词概率</h4>
       {target && <p>最终目标词 <strong>{target.display}</strong> <small>ID {target.id}</small></p>}
-      <InterpChart option={lines} height={235} label={`位置 ${position} 的分布熵与最终目标词概率随阶段的变化`} />
+      <InterpChart option={lines} height={235} label={`第 ${position+1} 个位置的分布熵与最终目标词概率随阶段的变化`} />
       <p>当前熵 {formatNumber(cell.entropy)} nat · 目标词概率 {formatPercent(cell.final_top1_prob)}</p>
     </aside>
   );
@@ -110,19 +112,29 @@ function LensMatrix({ result }: { result: LogitLensResult }) {
         </select></label>
       </div>
       <div className={styles.toolbar}>
-        <span>点击预测词查看候选与跨阶段曲线</span>
+        <span>沿一列往下看。格内显示该阶段最可能的下一个词元及其概率，点击可查看候选。</span>
         {range && <small>{formatMetric(range[0])} <span aria-hidden="true" style={{
           display: 'inline-block', width: 48, height: 8,
           background: `linear-gradient(to right, ${cellColor(0, metric)}, ${cellColor(1, metric)})`,
         }} /> {formatMetric(range[1])}</small>}
       </div>
+      <p className={styles.legendText}>{metric === 'entropy'
+        ? '颜色越深，整个词表的概率越分散。'
+        : '颜色越深，当前阶段给最后一层首选词元的概率越高。这个词元可能与格内的首选不同。'}</p>
+      <details className={styles.formulas}>
+        <summary>中间层的预测是怎么算的？</summary>
+        <KatexFormula latex={String.raw`z^{(s)}= W_{\rm out}\,\mathrm{RMSNorm}(h^{(s)}),\quad p^{(s)}=\mathrm{softmax}(z^{(s)})`}/>
+        <p>把阶段 s 的向量 h 作为列向量，借用模型最后的归一化和词表投影，得到候选分数 z。Softmax 把它们换成概率 p。</p>
+        <KatexFormula latex={String.raw`H(p)=-\sum_i p_i\ln p_i`}/>
+        <p>分布熵 H 汇总所有候选词元 i 的概率。概率集中在少数词元上时，熵通常较小。</p>
+      </details>
       <div className={selected ? styles.split : undefined}>
         <div className={styles.scroll}>
           <table className={styles.table} aria-label="各阶段与输入词元位置的首选预测和概率">
             <thead><tr>
               <th scope="col">阶段 / 位置</th>
               {result.tokens.map((token, position) => (
-                <th key={position} scope="col" title={`词元 ID ${token.id}`}>#{position} · {token.display}</th>
+                <th key={position} scope="col" title={`词元 ID ${token.id} · 原始位置 ${position}`}>第 {position+1} 个 · {token.display}</th>
               ))}
             </tr></thead>
             <tbody>{result.stages.map((stage, row) => (
@@ -134,7 +146,7 @@ function LensMatrix({ result }: { result: LogitLensResult }) {
                   return (
                     <td key={position}>
                       <button type="button" className={active ? `${styles.cell} ${styles.selected}` : styles.cell}
-                        aria-pressed={active} title={`${stageLabel(stage)} · 位置 ${position} · ${metricLabel} ${formatMetric(cell[metric])}`}
+                        aria-pressed={active} title={`${stageLabel(stage)} · 第 ${position+1} 个位置 · ${metricLabel} ${formatMetric(cell[metric])}`}
                         style={{ background: cellColor(logitIntensity(cell[metric], range), metric), color: 'var(--ink)' }}
                         onClick={() => setSelected([row, position])}>
                         <strong>{top?.display ?? '无候选'}</strong>
@@ -157,7 +169,7 @@ export function LogitLensPanel({ modelId, promptText, addBos }: PanelProps) {
   const [text, setText] = useState(promptText);
   const [topK, setTopK] = useState('5');
   const [includeSublayers, setIncludeSublayers] = useState(true);
-  const { run, result, error, busy } = useExperiment<LogitLensResult>();
+  const { run, result, error, busy, changed } = useExperiment<LogitLensResult>([text, topK, includeSublayers]);
   const count = Number(topK);
   const valid = text.length > 0 && Number.isInteger(count) && count >= 1 && count <= 100;
 
@@ -185,7 +197,8 @@ export function LogitLensPanel({ modelId, promptText, addBos }: PanelProps) {
       </form>
       {error && <div className={styles.error} role="alert">{error}</div>}
       {busy && <p role="status">正在计算各阶段的词元分布…</p>}
-      {!result && !busy && !error && <p className={styles.empty}>运行逐层解码，查看模型在各个位置预测的下一词元。</p>}
+      {!busy && changed && <ChangedSettings/>}
+      {!result && !busy && !error && !changed && <ExperimentPlan kind="lens"/>}
       {result && <LensMatrix result={result} />}
     </>
   );

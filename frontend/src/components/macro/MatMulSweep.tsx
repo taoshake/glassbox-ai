@@ -76,12 +76,14 @@ function Beams({ left, right, output, join }: { left: Point; right: Point; outpu
   </>;
 }
 
-function SweepAnimation({ planes, spec, head, selectHead, renderScene }: {
-  planes: SweepPlanes; spec: SweepDescription; head: number; selectHead: (head: number) => void;
+interface SweepProps {
+  spec: SweepDescription; head: number; selectHead: (head: number) => void;
+  paused: boolean; setPaused:(paused:boolean)=>void;
   renderScene: RenderScene;
-}) {
+}
+
+function SweepAnimation({ planes, spec, head, selectHead, renderScene, paused, setPaused }: SweepProps & {planes:SweepPlanes}) {
   const [tick, setTick] = useState(0);
-  const [paused, setPaused] = useState(false);
   const { left, right, output } = planes;
   const period = output.rows * output.cols * left.cols;
   useEffect(() => {
@@ -116,20 +118,20 @@ function SweepAnimation({ planes, spec, head, selectHead, renderScene }: {
       <div className={styles.tools}>
         <strong>单元格读数</strong>
         <button type="button" onClick={() => setPaused(!paused)}>{paused ? '继续扫掠' : '暂停扫掠'}</button>
-        {spec.heads > 1 && <label>注意力头 <input type="number" min={0} max={spec.heads - 1} value={head}
-          onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isInteger(value) && value >= 0 && value < spec.heads) selectHead(value); }} /></label>}
+        {spec.heads > 1 && <label>注意力头 <input type="number" min={1} max={spec.heads} value={head+1}
+          onChange={event => { const value = event.currentTarget.valueAsNumber-1; if (Number.isInteger(value) && value >= 0 && value < spec.heads) selectHead(value); }} /></label>}
       </div>
       <code>{readout(leftName, left, i, k)}</code>
       <code>{readout(rightName, right, k, j)}</code>
       <code>{readout(outputName, output, i, j)}</code>
+      <small>每个输出要把 {spec.k} 对数字相乘再相加。光束依次指向其中 {left.cols} 对，输出格显示完整运算的结果。原始坐标从 0 开始。</small>
       <small>行、内积、列的取样步长 · {left.rowStep} / {left.colStep} / {output.colStep}</small>
     </div>
   </>;
 }
 
-function SweepSlice({ spec, head, selectHead, renderScene }: {
-  spec: SweepDescription; head: number; selectHead: (head: number) => void; renderScene: RenderScene;
-}) {
+function SweepSlice(props: SweepProps) {
+  const {spec, head} = props;
   const [planes, setPlanes] = useState<SweepPlanes | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -144,13 +146,15 @@ function SweepSlice({ spec, head, selectHead, renderScene }: {
   }, [spec, head, attempt]);
   if (error) return <div className={styles.readout}><span role="alert">{error}</span> <button onClick={() => { setError(''); setAttempt(attempt + 1); }}>重试读取</button></div>;
   if (!planes) return <p role="status" className={styles.readout}>正在读取矩阵切片…</p>;
-  return <SweepAnimation spec={spec} planes={planes} head={head} selectHead={selectHead} renderScene={renderScene} />;
+  return <SweepAnimation {...props} planes={planes} />;
 }
 
 export function MatMulSweep({ trace, op, renderScene }: { trace: TraceSummary; op: OpRecord; renderScene: RenderScene }) {
   const spec = useMemo(() => describeSweep(trace, op), [trace, op]);
   const [selectedHead, selectHead] = useState(0);
+  const [paused,setPaused] = useState(false);
   if (!spec) return <p className={styles.readout}>当前算子缺少矩阵乘法所需的张量。</p>;
   const head = Math.min(selectedHead, spec.heads - 1);
-  return <SweepSlice key={`${trace.trace_id}/${op.op_id}/${head}`} spec={spec} head={head} selectHead={selectHead} renderScene={renderScene} />;
+  return <SweepSlice key={`${trace.trace_id}/${op.op_id}/${head}`} spec={spec} head={head} selectHead={selectHead}
+    paused={paused} setPaused={setPaused} renderScene={renderScene} />;
 }
